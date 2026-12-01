@@ -1,4 +1,4 @@
-const CACHE_NAME = "support-group-app-v5";
+const CACHE_NAME = "support-group-app-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,9 @@ const ASSETS = [
   "./assets/app-icon.svg",
   "./assets/apc-logo.png",
   "./assets/kwara-state-logo.png",
+  "./assets/governor-meeting.png",
+  "./assets/governor-portrait.png",
+  "./assets/sa-portrait.png",
   "./css/tokens.css",
   "./css/base.css",
   "./css/components.css",

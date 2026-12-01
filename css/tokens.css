@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg-warm: #FAF8F5;
   --bg-white: #FFFFFF;
   --brand-orange: #F97316;
@@ -17,4 +18,22 @@
   --radius-pill: 9999px;
   --radius-card: 16px;
   --shadow-float: 0 10px 30px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-warm: #111827;
+  --bg-white: #1F2937;
+  --brand-orange-tint: #3B281D;
+  --brand-orange-border: #8A4315;
+  --official-green: #22C55E;
+  --official-green-dark: #4ADE80;
+  --kwara-gold: #FACC15;
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #CBD5E1;
+  --border-light: #374151;
+  --status-green: #4ADE80;
+  --status-amber: #FBBF24;
+  --status-red: #F87171;
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.4);
 }

@@ -1,6 +1,31 @@
 import { OFFICE_INFO } from "./data.js";
 import { APP_CONFIG } from "./config.js";
 
+const THEME_STORAGE_KEY = "sgm-theme";
+
+function getInitialTheme() {
+  try {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
+  } catch (error) {
+    console.warn("Theme preference could not be read from local storage.", error);
+  }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelectorAll(".theme-toggle").forEach((button) => {
+    const isDark = theme === "dark";
+    button.textContent = isDark ? "☀" : "☾";
+    button.setAttribute("aria-label", `Switch to ${isDark ? "light" : "dark"} theme`);
+    button.setAttribute("aria-pressed", String(isDark));
+    button.title = `Switch to ${isDark ? "light" : "dark"} theme`;
+  });
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = theme === "dark" ? "#111827" : "#F97316";
+}
+
 export function escapeHtml(str = "") {
   return String(str)
     .replace(/&/g, "&amp;")
@@ -38,6 +63,8 @@ export function renderApcHamburgerSvg(size = 24) {
 }
 
 export function mountChrome(rootPrefix = "") {
+  let theme = getInitialTheme();
+  applyTheme(theme);
   const topEl = document.getElementById("app-top-bar");
   const dockEl = document.getElementById("app-floating-dock");
 
@@ -62,11 +89,22 @@ export function mountChrome(rootPrefix = "") {
             ? `<img src="${escapeHtml(APP_CONFIG.branding.kwaraLogo)}" alt="Kwara State official logo" />`
             : '<span aria-hidden="true">KWARA<br><small>crest asset pending</small></span>'}
         </div>
+        <button type="button" class="theme-toggle" id="themeToggleBtn" aria-label="Switch theme"></button>
         <button type="button" class="hamburger-btn" id="openDrawerBtn" aria-label="Open navigation menu">
           ${renderApcHamburgerSvg(24)}
         </button>
       </div>
     `;
+    applyTheme(theme);
+    document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
+      theme = theme === "dark" ? "light" : "dark";
+      applyTheme(theme);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+      } catch (error) {
+        console.warn("Theme preference could not be saved to local storage.", error);
+      }
+    });
   }
 
   if (dockEl) {

@@ -28,6 +28,7 @@ For VS Code Live Server on port 5500, `js/site-config.js` automatically points t
 ## Configuration and readiness
 
 - The APC and Kwara State logo images supplied for this project are stored in `assets/` and configured in `js/site-config.js`. Confirm that these are the approved official artwork before public launch.
+- Supplied Governor and Special Adviser portraits appear in the landing-page leadership section. Confirm image attribution and approval for public display before launch.
 - The backend hierarchy is intentionally non-authoritative and has district names only. Populate `backend/seed/hierarchy.json` with the supplied district/LGA/ward/polling-unit source before using location-dependent registration.
 - No production groups, members, or accounts are seeded. Create the first Super Admin with environment credentials; new Group Leader accounts become usable after their group is approved.
 - Read [backend/README.md](./backend/README.md) for API details, local setup, hierarchy format, security controls, and production deployment checklist.
