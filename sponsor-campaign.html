@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F97316" />
+  <meta name="description" content="Request a sponsored campaign or video advert on the Kwara Support Group Mobilization platform." />
+  <title>Promote a Campaign — Support Group APP</title>
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/campaign.css" />
+</head>
+<body>
+  <div id="app-top-bar"></div>
+  <main>
+    <section class="campaign-hero">
+      <div class="container campaign-hero-inner">
+        <p class="campaign-kicker">SPONSORED CAMPAIGNS · KWARA STATE</p>
+        <h1>Put your message<br />in motion.</h1>
+        <p class="campaign-lede">Request a video or media placement. Every campaign is reviewed, priced by an administrator, and clearly labeled as sponsored before publication.</p>
+        <a class="campaign-primary" href="#request">Request a campaign <span aria-hidden="true">↓</span></a>
+        <div class="campaign-art" aria-hidden="true"><span class="art-square art-square-one"></span><span class="art-square art-square-two"></span><span class="art-square art-square-three"></span><span class="art-play">▶</span></div>
+      </div>
+    </section>
+
+    <section class="campaign-intro">
+      <div class="container campaign-intro-inner">
+        <p class="campaign-label">HOW IT WORKS</p>
+        <h2>One clear process.<br />No hidden pricing.</h2>
+        <ol class="campaign-steps">
+          <li><span>01</span><div><strong>Send your request</strong><p>Share your organization details, campaign message, video link, and requested dates.</p></div></li>
+          <li><span>02</span><div><strong>Wait for review and a quote</strong><p>An administrator reviews the submission and sets the campaign price. There is no published rate yet.</p></div></li>
+          <li><span>03</span><div><strong>Pay and publish</strong><p>Once payment processing is configured, approved campaigns can be paid for and scheduled. Published placements will be labeled Sponsored.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="campaign-form-section" id="request">
+      <div class="container campaign-form-layout">
+        <div class="campaign-form-heading">
+          <p class="campaign-label">CAMPAIGN ENQUIRY</p>
+          <h2>Tell us what<br />you want to share.</h2>
+          <p>This preview does not accept real campaign orders or payments. Your entries stay in this browser only until a secure campaign service is connected.</p>
+        </div>
+        <form id="campaignRequestForm" class="campaign-form">
+          <div class="campaign-demo-notice" role="note"><strong>Preview mode</strong><span>Admin review, pricing, and Paystack are not connected. Do not enter sensitive or confidential information.</span></div>
+          <label class="campaign-field">Contact name *<input name="contactName" autocomplete="name" required maxlength="120" /></label>
+          <label class="campaign-field">Organization or sponsor name *<input name="organization" required maxlength="160" /></label>
+          <div class="campaign-field-grid">
+            <label class="campaign-field">Email *<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
+            <label class="campaign-field">Phone *<input name="phone" type="tel" autocomplete="tel" required maxlength="24" /></label>
+          </div>
+          <label class="campaign-field">Campaign title *<input name="title" required maxlength="180" /></label>
+          <label class="campaign-field">Message / caption *<textarea name="caption" rows="4" required maxlength="2000"></textarea></label>
+          <label class="campaign-field">Video URL (HTTPS) *<input name="videoUrl" type="url" inputmode="url" placeholder="https://…" required maxlength="1000" /><small>Use a shareable HTTPS video link. Direct video uploads are not available in this preview.</small></label>
+          <div class="campaign-field-grid">
+            <label class="campaign-field">Requested start date<input name="startDate" type="date" /></label>
+            <label class="campaign-field">Requested end date<input name="endDate" type="date" /></label>
+          </div>
+          <label class="campaign-consent"><input name="sponsoredConsent" type="checkbox" required /><span>I understand that campaigns are subject to review and that approved paid placements will be identified as Sponsored.</span></label>
+          <button class="campaign-primary campaign-submit" type="submit">Save preview request <span aria-hidden="true">→</span></button>
+          <p id="campaignStatus" class="campaign-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+  <div id="app-floating-dock"></div>
+  <script src="js/site-config.js"></script>
+  <script type="module" src="js/pages/campaign.page.js"></script>
+</body>
+</html>
