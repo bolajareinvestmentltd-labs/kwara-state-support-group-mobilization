@@ -1,0 +1,8 @@
+{
+  "authoritative": false,
+  "districts": [
+    { "name": "Kwara Central", "lgas": [] },
+    { "name": "Kwara North", "lgas": [] },
+    { "name": "Kwara South", "lgas": [] }
+  ]
+}

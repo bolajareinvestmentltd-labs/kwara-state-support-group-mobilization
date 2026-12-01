@@ -1,0 +1,10 @@
+backend/.env
+backend/node_modules/
+backend/data/*.sqlite
+backend/data/*.sqlite-shm
+backend/data/*.sqlite-wal
+backend/uploads/*
+!backend/uploads/.gitkeep
+.env
+.playwright-mcp/
+/package-lock.json

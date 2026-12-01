@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F97316" />
+  <title>Group Leader Dashboard — Support Group APP</title>
+  <link rel="icon" href="../assets/app-icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="stylesheet" href="../css/tokens.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body class="dashboard-page">
+  <div id="app-top-bar"></div>
+
+  <section class="section-warm">
+    <div class="container">
+      <span class="eyebrow">GROUP LEADER CONTROL PANEL</span>
+      <h1 class="section-title" id="leaderGroupTitle">Support Group Dashboard</h1>
+      <p class="lead-copy" id="leaderMeta"></p>
+      <img id="leaderGroupLogo" class="group-logo-large" src="../assets/app-icon.svg" alt="Group logo" />
+
+      <div class="clean-card" style="margin-bottom:20px; background:var(--brand-orange-tint); border-color:var(--brand-orange-border);">
+        <span class="role-tag">Referral Link & Code</span>
+        <p style="margin-bottom:6px;"><strong>Referral Code:</strong> <span id="refCodeDisplay"></span></p>
+        <p class="muted-note" id="refLinkDisplay" style="word-break:break-all; margin-bottom:12px;"></p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-solid-orange btn-compact" id="copyRefBtn">Copy Invite Link</button>
+          <a href="#" target="_blank" rel="noopener" class="btn-outline-dark btn-compact" id="waShareLink">Share on WhatsApp</a>
+          <button type="button" class="btn-outline-dark btn-compact" id="exportGroupCsvBtn">Export Group CSV</button>
+          <button type="button" class="btn-outline-dark btn-compact" id="leaderLogoutBtn">Sign out</button>
+        </div>
+      </div>
+
+      <div id="leaderFeedback"></div>
+
+      <form id="manualAddForm" class="clean-card" style="margin-bottom:24px;">
+        <input type="text" name="website_url" id="leaderHoneypot" style="display:none;" tabindex="-1" autocomplete="off" />
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">Manually Add Group Member</h2>
+        <div class="form-group">
+          <label class="form-label" for="mFullName">Member Full Name *</label>
+          <input type="text" id="mFullName" class="form-control" required placeholder="Enter member full name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="mPhone">Phone Number *</label>
+          <input type="tel" id="mPhone" class="form-control" required placeholder="080..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="mVin">Voter's Card VIN (Compulsory & Unique) *</label>
+          <input type="text" id="mVin" class="form-control" required placeholder="Enter VIN" />
+        </div>
+        <button type="submit" class="btn-solid-orange">Add Member to Group</button>
+      </form>
+
+      <h2 style="font-size:1.15rem; margin-bottom:12px;">Group Members (<span id="groupMemberCount">0</span>)</h2>
+      <div id="groupRoster" class="stack-gap-sm"></div>
+    </div>
+  </section>
+
+  <div id="app-floating-dock"></div>
+  <script src="../js/site-config.js"></script>
+  <script type="module" src="../js/pages/leader.page.js"></script>
+</body>
+</html>

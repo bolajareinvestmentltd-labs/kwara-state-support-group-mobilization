@@ -1,0 +1,20 @@
+:root {
+  --bg-warm: #FAF8F5;
+  --bg-white: #FFFFFF;
+  --brand-orange: #F97316;
+  --brand-orange-dark: #EA580C;
+  --brand-orange-tint: #FFF7ED;
+  --brand-orange-border: #FED7AA;
+  --official-green: #008751;
+  --official-green-dark: #006B3F;
+  --kwara-gold: #D7A928;
+  --ink-primary: #0F172A;
+  --ink-secondary: #475569;
+  --border-light: #E2E8F0;
+  --status-green: #16A34A;
+  --status-amber: #D97706;
+  --status-red: #DC2626;
+  --radius-pill: 9999px;
+  --radius-card: 16px;
+  --shadow-float: 0 10px 30px rgba(15, 23, 42, 0.12);
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F97316" />
+  <title>Member Lookup — Support Group APP</title>
+  <link rel="icon" href="../assets/app-icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="stylesheet" href="../css/tokens.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-top-bar"></div>
+
+  <section class="section-warm">
+    <div class="container">
+      <span class="eyebrow">DIGITAL MEMBERSHIP PORTAL</span>
+      <h1 class="section-title">Your membership card</h1>
+      <p class="lead-copy">Look up your digital membership card using the membership ID and the last four digits of the phone number used during registration.</p>
+
+      <div class="clean-card" style="margin-bottom:20px;">
+        <div class="form-group">
+          <label class="form-label" for="lookupQuery">Membership ID</label>
+          <input type="text" id="lookupQuery" class="form-control" placeholder="e.g. KW-SGM-ILW-000101" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="lookupPhoneLast4">Last four digits of registered phone</label>
+          <input type="text" id="lookupPhoneLast4" class="form-control" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+        </div>
+        <button type="button" class="btn-solid-orange" id="lookupBtn">Find membership card</button>
+      </div>
+
+      <div id="lookupResult"></div>
+      <section class="section-white" style="margin-top:32px; border-radius:16px; padding:24px;">
+        <h2 class="section-title">Official updates</h2>
+        <div id="memberUpdates" class="stack-gap-sm"></div>
+      </section>
+    </div>
+  </section>
+
+  <div id="app-floating-dock"></div>
+  <script src="../js/site-config.js"></script>
+  <script type="module" src="../js/pages/member.page.js"></script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F97316" />
+  <title>Register — Support Group APP</title>
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="app-top-bar"></div>
+
+  <section class="section-warm">
+    <div class="container">
+      <span class="eyebrow">MEMBERSHIP & GROUP LEADER ONBOARDING</span>
+      <h1 class="section-title">Join a Support Group</h1>
+      <p class="lead-copy">
+        Join an approved support group with a leader's referral code, or find a group by name, LGA, or ward.
+        Group Leader applications are reviewed before their groups can accept members.
+      </p>
+
+      <div id="feedbackBox"></div>
+
+      <div style="display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+        <button type="button" class="pill-tab is-active" id="modeMemberBtn">Member Registration</button>
+        <button type="button" class="pill-tab" id="modeLeaderBtn">Register Group Leader</button>
+      </div>
+
+      <form id="memberRegForm" class="clean-card" novalidate>
+        <input type="text" name="website_url" id="honeypotInput" style="display:none;" tabindex="-1" autocomplete="off" />
+        <div class="wizard-progress" aria-label="Registration steps">
+          <span class="wizard-step is-current" data-step-indicator="1">1. Personal details</span>
+          <span class="wizard-step" data-step-indicator="2">2. Choose group</span>
+          <span class="wizard-step" data-step-indicator="3">3. Consent</span>
+        </div>
+
+        <section class="wizard-panel" data-step="1">
+          <h2 class="wizard-title">Your details</h2>
+          <div class="form-group">
+            <label class="form-label" for="memberName">Full Name *</label>
+            <input type="text" id="memberName" class="form-control" required autocomplete="name" placeholder="Enter full name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="memberPhone">Phone Number *</label>
+            <input type="tel" id="memberPhone" class="form-control" required autocomplete="tel" placeholder="080..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="memberVin">Voter's Identification Number (VIN) *</label>
+            <input type="text" id="memberVin" class="form-control" required autocomplete="off" minlength="10" maxlength="22" aria-describedby="vinStatus" placeholder="Enter your voter identification number" />
+            <p class="muted-note" id="vinStatus" aria-live="polite">VIN is required and will be checked for format and duplicates.</p>
+          </div>
+          <button type="button" class="btn-solid-orange" data-next-step="2">Continue</button>
+        </section>
+
+        <section class="wizard-panel" data-step="2" hidden>
+          <h2 class="wizard-title">Choose your group</h2>
+          <div class="form-group">
+            <label class="form-label" for="referralCodeInput">Referral Code (optional)</label>
+            <input type="text" id="referralCodeInput" class="form-control" placeholder="e.g. KWSGM-ILW-001" />
+            <p class="muted-note">A valid referral code locks your registration to that leader's group.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="groupSearchInput">Search by group, LGA, or ward</label>
+            <input type="search" id="groupSearchInput" class="form-control" placeholder="Type a group name, LGA, or ward..." style="margin-bottom:8px;" />
+            <div class="filter-grid location-filter-grid">
+              <label><span class="form-label">Senatorial District</span><select id="memberDistrictFilter" class="form-control"><option value="">All districts</option></select></label>
+              <label><span class="form-label">LGA</span><select id="memberLgaFilter" class="form-control"><option value="">All LGAs</option></select></label>
+              <label><span class="form-label">Ward</span><select id="memberWardFilter" class="form-control"><option value="">All wards</option></select></label>
+              <label><span class="form-label">Polling Unit</span><select id="memberPollingUnitFilter" class="form-control"><option value="">All polling units</option></select></label>
+              <label><span class="form-label">Group category</span><select id="memberCategoryFilter" class="form-control"><option value="">All categories</option><option>Youth</option><option>Women</option><option>Artisans</option><option>Ward Mobilizers</option><option>General</option></select></label>
+            </div>
+            <label class="form-label" for="groupSelect">Available Support Group *</label>
+            <select id="groupSelect" class="form-control" required></select>
+            <div id="groupSearchResults" class="group-results" aria-live="polite"></div>
+          </div>
+          <div class="wizard-actions">
+            <button type="button" class="btn-outline-dark" data-prev-step="1">Back</button>
+            <button type="button" class="btn-solid-orange" data-next-step="3">Continue</button>
+          </div>
+        </section>
+
+        <section class="wizard-panel" data-step="3" hidden>
+          <h2 class="wizard-title">Privacy & confirmation</h2>
+          <div class="privacy-notice">
+            <strong>How this service handles your information</strong>
+            <p>Your details and VIN are submitted to the service backend to prevent duplicate membership and associate your registration with the selected group. Only provide information for which you have been informed of the purpose and handling.</p>
+            <p>Before public deployment, publish an approved privacy notice with the data controller, lawful basis, retention and deletion rules, user rights and request channel, recipients, and verified support details under applicable data-protection law.</p>
+          </div>
+          <label class="consent-row">
+            <input type="checkbox" id="privacyConsent" required />
+            <span>I have read the privacy notice and agree to submit my information for membership registration. *</span>
+          </label>
+          <div class="wizard-actions">
+            <button type="button" class="btn-outline-dark" data-prev-step="2">Back</button>
+            <button type="submit" class="btn-solid-orange">Complete Registration</button>
+          </div>
+        </section>
+      </form>
+
+      <form id="leaderRegForm" class="clean-card" hidden novalidate>
+        <input type="text" name="website_url" id="leaderHoneypot" class="honeypot-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="form-group">
+          <label class="form-label" for="leaderName">Leader Full Name *</label>
+          <input type="text" id="leaderName" class="form-control" required placeholder="Enter leader full name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="leaderPhone">Leader Phone Number *</label>
+          <input type="tel" id="leaderPhone" class="form-control" required placeholder="080..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="leaderEmail">Recovery email (optional)</label>
+          <input type="email" id="leaderEmail" class="form-control" autocomplete="email" maxlength="254" placeholder="name@example.com" />
+          <p class="muted-note">A recovery email lets you request a one-time password reset link. If you leave it blank, contact the administrator for account recovery.</p>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="leaderVin">Leader Voter's Card VIN (Compulsory) *</label>
+          <input type="text" id="leaderVin" class="form-control" required placeholder="Enter VIN" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="leaderPassword">Create account password *</label>
+          <input type="password" id="leaderPassword" class="form-control" required minlength="12" autocomplete="new-password" />
+          <p class="muted-note">Use at least 12 characters. Your password is stored as a one-way hash.</p>
+        </div>
+        <div class="filter-grid location-filter-grid">
+          <label><span class="form-label">Senatorial District *</span><select id="leaderDistrict" class="form-control" required></select></label>
+          <label><span class="form-label">Local Government Area *</span><select id="leaderLga" class="form-control" required></select></label>
+          <label><span class="form-label">Ward *</span><select id="leaderWard" class="form-control" required></select></label>
+          <label><span class="form-label">Polling Unit</span><select id="leaderPollingUnit" class="form-control"><option value="">Select a ward first</option></select></label>
+          <label><span class="form-label">Group category *</span><select id="leaderCategory" class="form-control" required><option value="">Select category</option><option>Youth</option><option>Women</option><option>Artisans</option><option>Ward Mobilizers</option><option>General</option></select></label>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="leaderGroupName">Grassroots Group Name *</label>
+          <input type="text" id="leaderGroupName" class="form-control" required placeholder="e.g. Ilorin West Youth Mobilizers" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="leaderLogo">Group logo (PNG, JPEG or WebP; up to 2 MB)</label>
+          <input type="file" id="leaderLogo" class="form-control" accept="image/png,image/jpeg,image/webp" />
+          <img id="leaderLogoPreview" class="group-logo-preview" alt="Selected group logo preview" hidden />
+          <p class="muted-note">Optional. Groups without an upload use the Support Group APP emblem.</p>
+        </div>
+        <p class="muted-note">New groups remain pending approval until reviewed by an administrator. Leaders must sign in to manage their group after submission.</p>
+        <button type="submit" class="btn-solid-orange">Submit Group Leader Application</button>
+      </form>
+
+      <div id="resultCard" style="margin-top:20px;"></div>
+    </div>
+  </section>
+
+  <div id="app-floating-dock"></div>
+  <script src="js/site-config.js"></script>
+  <script type="module" src="js/pages/register.page.js"></script>
+</body>
+</html>

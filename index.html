@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F97316" />
+  <title>Support Group APP — Office of the SA Support Group Mobilization</title>
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="app-top-bar"></div>
+
+  <div class="jump-bar">
+    <div class="container jump-bar-inner">
+      <select id="jumpSelect" class="jump-select" aria-label="Jump to section">
+        <option value="#overview">Overview</option>
+        <option value="#features">Key benefits</option>
+        <option value="#adverts">Announcements</option>
+        <option value="#leadership">Leadership</option>
+        <option value="#structure">Kwara LGAs</option>
+      </select>
+      <a href="register.html" class="btn-solid-orange btn-compact">Register Now</a>
+    </div>
+  </div>
+
+  <section id="overview" class="section-warm">
+    <div class="container">
+      <span class="eyebrow">OFFICE OF THE SA SUPPORT GROUP MOBILIZATION • KWARA STATE</span>
+      <h1 class="hero-title">Grassroots mobilization, organized in one place.</h1>
+      <p class="lead-copy">
+        Official membership registration, group leader referral tracking, and structure coordination
+        across Kwara State under the public service mandate of the Office of the Special Adviser on
+        Support Group Mobilization.
+      </p>
+
+      <div class="stack-gap-sm">
+        <a href="register.html" class="btn-solid-orange">Register as Member</a>
+        <a href="login.html" class="btn-outline-dark">Leader & Admin Portal</a>
+        <a href="register.html?role=leader" class="icon-link-row">
+          <span class="icon-sq-badge">&gt;</span>
+          <span>Register as a Group Leader</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section-white">
+    <div class="container">
+      <div class="pill-strip" id="pillStrip">
+        <button type="button" class="pill-tab is-active" data-target="acc-1">Key Mandate</button>
+        <button type="button" class="pill-tab" data-target="structure">Kwara Structure</button>
+        <button type="button" class="pill-tab" data-target="leadership">Leadership</button>
+        <button type="button" class="pill-tab" data-target="adverts">Adverts & Media</button>
+        <button type="button" class="pill-next-btn" id="pillNextBtn" aria-label="Next tab">&gt;</button>
+      </div>
+
+      <div class="accordion-list" id="accordionContainer"></div>
+    </div>
+  </section>
+
+  <section id="adverts" class="section-warm">
+    <div class="container">
+      <span class="eyebrow">MOBILIZATION BULLETINS</span>
+      <h2 class="section-title">Active Updates & Drives</h2>
+      <div class="carousel-controls">
+        <button type="button" class="btn-outline-dark btn-compact" id="previousAdvert">Previous</button>
+        <span id="advertPosition" class="muted-note" aria-live="polite"></span>
+        <button type="button" class="btn-outline-dark btn-compact" id="nextAdvert">Next</button>
+      </div>
+      <div id="advertsList" class="stack-gap-sm" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="leadership" class="section-white">
+    <div class="container">
+      <span class="eyebrow">PUBLIC SERVICE LEADERSHIP</span>
+      <h2 class="section-title">Kwara State Mobilization Mandate</h2>
+      <p class="lead-copy">
+        Coordinating grassroots support groups across all Local Government Areas in Kwara State.
+      </p>
+
+      <div class="grid-2">
+        <article class="clean-card">
+          <span class="role-tag">Executive Governor of Kwara State</span>
+          <h3 style="font-size:1.08rem; margin-bottom:6px;">His Excellency, Mallam AbdulRahman AbdulRazaq (Sardauna Geri, CON)</h3>
+          <p class="muted-note">Principal Patron & Executive Governor of Kwara State.</p>
+        </article>
+
+        <article class="clean-card">
+          <span class="role-tag">Special Adviser • Support Group Mobilization</span>
+          <h3 style="font-size:1.08rem; margin-bottom:6px;">Hon. Ibrahim Kehinde MAGAJI</h3>
+          <p class="muted-note">Special Adviser on Support Group Mobilization, Kwara State Government.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="structure" class="section-warm">
+    <div class="container">
+      <span class="eyebrow">GRASSROOTS STRUCTURE</span>
+      <h2 class="section-title">LGA → Ward → Group → Member</h2>
+      <p class="lead-copy" id="liveStatsText">Loading Kwara mobilization figures...</p>
+      <div id="groupsDirectory" class="stack-gap-sm"></div>
+    </div>
+  </section>
+
+  <div id="app-floating-dock"></div>
+  <script src="js/site-config.js"></script>
+  <script type="module" src="js/pages/index.page.js"></script>
+</body>
+</html>

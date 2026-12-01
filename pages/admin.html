@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F97316" />
+  <title>Super Admin Dashboard — Support Group APP</title>
+  <link rel="icon" href="../assets/app-icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="stylesheet" href="../css/tokens.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body class="dashboard-page">
+  <div id="app-top-bar"></div>
+  <main class="section-warm">
+    <div class="container admin-container stack-gap-md">
+      <header id="overview">
+        <span class="eyebrow">OFFICE OF THE SA SUPPORT GROUP MOBILIZATION</span>
+        <h1 class="section-title">Super Admin Dashboard</h1>
+        <div id="adminIdentity" class="alert-box alert-success" role="status">Checking your authenticated administrator session…</div>
+      </header>
+
+      <nav class="dashboard-nav" aria-label="Admin dashboard sections">
+        <a href="#overview">Overview</a><a href="#members">Members</a><a href="#groups">Groups</a><a href="#adverts">Adverts &amp; media</a>
+        <button type="button" class="btn-outline-dark btn-compact" id="adminLogoutBtn">Sign out</button>
+      </nav>
+
+      <section aria-label="Platform totals" class="grid-3">
+        <article class="clean-card"><p class="muted-note">Total Members</p><p class="stat-value" id="kpiMembers">0</p></article>
+        <article class="clean-card"><p class="muted-note">Active Groups</p><p class="stat-value" id="kpiGroups">0</p></article>
+        <article class="clean-card"><p class="muted-note">Kwara LGAs</p><p class="stat-value" id="kpiLgas">16</p></article>
+      </section>
+
+      <section class="clean-card">
+        <h2 class="section-title">Members by district</h2>
+        <div id="lgaBreakdown" class="breakdown-list"></div>
+      </section>
+
+      <section id="members">
+        <h2 class="section-title">Member records</h2>
+        <div class="filter-grid">
+          <label><span class="form-label">Senatorial District</span><select id="filterDistrict" class="form-control"><option value="">All districts</option></select></label>
+          <label><span class="form-label">LGA</span><select id="filterLga" class="form-control"><option value="">All LGAs</option></select></label>
+          <label><span class="form-label">Ward</span><select id="filterWard" class="form-control"><option value="">All wards</option></select></label>
+          <label><span class="form-label">Polling Unit</span><select id="filterPollingUnit" class="form-control"><option value="">All polling units</option></select></label>
+          <label><span class="form-label">Group</span><select id="filterGroup" class="form-control"><option value="">All groups</option></select></label>
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label" for="adminSearchInput">Search members</label>
+          <input type="search" id="adminSearchInput" class="form-control" placeholder="Name, ID, phone, LGA, ward, or group" />
+        </div>
+        <div class="wizard-actions" style="margin:0 0 14px;">
+          <button type="button" class="btn-solid-orange" id="exportAllCsvBtn">Export complete CSV</button>
+          <button type="button" class="btn-outline-dark" id="refreshAdminBtn">Refresh data</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Member</th><th>Membership ID</th><th>District / LGA / Ward</th><th>Polling Unit</th><th>Group</th><th>Verification</th></tr></thead>
+            <tbody id="adminMembersList"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="clean-card" id="groups">
+        <h2 class="section-title">Group approval & creation</h2>
+        <div id="groupAdminList" class="stack-gap-sm"></div>
+        <h3 style="margin:24px 0 12px;">Create a support group</h3>
+        <form id="groupCreateForm">
+          <div class="form-group"><label class="form-label" for="newGroupName">Group name *</label><input id="newGroupName" class="form-control" required /></div>
+          <div class="filter-grid">
+            <label><span class="form-label">Senatorial District *</span><select id="newGroupDistrict" class="form-control" required></select></label>
+            <label><span class="form-label">LGA *</span><select id="newGroupLga" class="form-control" required></select></label>
+            <label><span class="form-label">Ward *</span><select id="newGroupWard" class="form-control" required></select></label>
+            <label><span class="form-label">Polling Unit</span><select id="newGroupPollingUnit" class="form-control"></select></label>
+            <label><span class="form-label">Category *</span><select id="newGroupCategory" class="form-control" required><option value="">Select category</option><option>Youth</option><option>Women</option><option>Artisans</option><option>Ward Mobilizers</option><option>General</option></select></label>
+          </div>
+          <button type="submit" class="btn-solid-orange" style="margin-top:14px;">Create group</button>
+        </form>
+      </section>
+
+      <section class="clean-card" id="adverts">
+        <h2 class="section-title">Bulletin & media CMS</h2>
+        <form id="adForm">
+          <div class="form-group"><label class="form-label" for="adTitle">Title *</label><input type="text" id="adTitle" class="form-control" required /></div>
+          <div class="form-group"><label class="form-label" for="adCaption">Message *</label><textarea id="adCaption" class="form-control" rows="3" required></textarea></div>
+          <div class="filter-grid">
+            <label><span class="form-label" for="adType">Media type</span><select id="adType" class="form-control"><option value="banner">Banner</option><option value="video">Video announcement</option><option value="notice">Text notice</option></select></label>
+            <label><span class="form-label" for="adMediaUrl">Media URL (optional, HTTPS or project path)</span><input type="text" id="adMediaUrl" class="form-control" placeholder="https://... or assets/..." /></label>
+          </div>
+          <button type="submit" class="btn-solid-orange" style="margin-top:14px;">Publish update</button>
+        </form>
+        <div id="adAdminList" class="stack-gap-sm" style="margin-top:20px;"></div>
+      </section>
+    </div>
+  </main>
+  <div id="app-floating-dock"></div>
+  <script src="../js/site-config.js"></script>
+  <script type="module" src="../js/pages/admin.page.js"></script>
+</body>
+</html>
