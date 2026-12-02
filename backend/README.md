@@ -55,6 +55,8 @@ The frontend is served by this same-origin server. If using VS Code Live Server 
 
 For a persistent Node host, let the platform set `PORT`, bind to `0.0.0.0` (the production default), set `NODE_ENV=production` and `TRUST_PROXY=1` behind its trusted proxy, and set `FRONTEND_ORIGIN` and `PUBLIC_BASE_URL` to the assigned HTTPS app URL. Store secrets in the host's environment settings, not in Git.
 
+For the repository's Render Blueprint, see the root `render.yaml`. It attaches a persistent disk for the SQLite database and group-logo uploads and asks you to provide the admin username/password during setup. Render's `RENDER_EXTERNAL_URL` is used as the public URL and default allowed origin. Review the selected plan and disk cost before applying the Blueprint. This is a single-instance test deployment; move to managed PostgreSQL, object storage, and a shared rate-limit store before serving production traffic.
+
 ## Before production
 
 Supply official logos and the verified district/LGA/ward/polling-unit directory, run the focused integration checks, perform a security review and penetration test on an authorized deployment, test recovery/backups, and obtain privacy/legal and Office approval. Do not use real voter/member information until those controls and the public privacy notice are approved.

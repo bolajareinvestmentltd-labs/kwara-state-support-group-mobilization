@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: support-group-app
+    runtime: node
+    plan: 0.5c-512mb
+    buildCommand: npm ci --prefix backend
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health
+    disk:
+      name: support-group-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_PATH
+        value: /var/data/support-group.sqlite
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

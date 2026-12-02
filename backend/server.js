@@ -17,7 +17,7 @@ const databasePath = path.resolve(backendDir, process.env.DATABASE_PATH || "./da
 const uploadDir = path.resolve(backendDir, process.env.UPLOAD_DIR || "./uploads");
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
-const publicBaseUrl = String(process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${port}`).replace(/\/$/, "");
+const publicBaseUrl = String(process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`).replace(/\/$/, "");
 const sessionHours = Math.max(1, Number(process.env.SESSION_HOURS || 8));
 const rememberSessionDays = Math.min(30, Math.max(1, Number(process.env.REMEMBER_SESSION_DAYS || 14)));
 const resendApiKey = String(process.env.RESEND_API_KEY || "");
@@ -25,7 +25,7 @@ const emailFrom = String(process.env.EMAIL_FROM || "");
 const maxLogoBytes = Math.min(5 * 1024 * 1024, Math.max(1024, Number(process.env.MAX_LOGO_BYTES || 2 * 1024 * 1024)));
 const sessionCookie = "sgm_session";
 const csrfCookie = "sgm_csrf";
-const allowedOrigins = new Set((process.env.FRONTEND_ORIGIN || `http://127.0.0.1:${port},http://localhost:${port}`)
+const allowedOrigins = new Set((process.env.FRONTEND_ORIGIN || `${publicBaseUrl},http://127.0.0.1:${port},http://localhost:${port}`)
   .split(",").map((origin) => origin.trim()).filter(Boolean));
 const app = express();
 
