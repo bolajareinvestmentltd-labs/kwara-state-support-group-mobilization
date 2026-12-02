@@ -51,7 +51,7 @@
           <input type="search" id="adminSearchInput" class="form-control" placeholder="Name, ID, phone, LGA, ward, or group" />
         </div>
         <div class="wizard-actions" style="margin:0 0 14px;">
-          <button type="button" class="btn-solid-orange" id="exportAllCsvBtn">Export complete CSV</button>
+          <button type="button" class="btn-solid-orange" id="exportAllCsvBtn">Export matching member records (CSV)</button>
           <button type="button" class="btn-outline-dark" id="refreshAdminBtn">Refresh data</button>
         </div>
         <div class="table-scroll">
@@ -59,6 +59,11 @@
             <thead><tr><th>Member</th><th>Membership ID</th><th>District / LGA / Ward</th><th>Polling Unit</th><th>Group</th><th>Verification</th></tr></thead>
             <tbody id="adminMembersList"></tbody>
           </table>
+        </div>
+        <div class="wizard-actions" style="margin:14px 0 0;">
+          <button type="button" class="btn-outline-dark btn-compact" id="membersPreviousPage">Previous</button>
+          <span id="membersPaginationInfo" class="muted-note" role="status" aria-live="polite">Loading member records…</span>
+          <button type="button" class="btn-outline-dark btn-compact" id="membersNextPage">Next</button>
         </div>
       </section>
 

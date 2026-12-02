@@ -5,16 +5,15 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import multer from "multer";
 import { rateLimit } from "express-rate-limit";
-import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execute, many, migrateDatabase, one, pool, query, transaction } from "./database.js";
 
 const backendDir = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(backendDir, "..");
-const databasePath = path.resolve(backendDir, process.env.DATABASE_PATH || "./data/support-group.sqlite");
-const uploadDir = path.resolve(backendDir, process.env.UPLOAD_DIR || "./uploads");
+const uploadDir = path.resolve(process.env.UPLOAD_DIR || path.join(backendDir, "uploads"));
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
 const publicBaseUrl = String(process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`).replace(/\/$/, "");
@@ -29,27 +28,8 @@ const allowedOrigins = new Set((process.env.FRONTEND_ORIGIN || `${publicBaseUrl}
   .split(",").map((origin) => origin.trim()).filter(Boolean));
 const app = express();
 
-await mkdir(path.dirname(databasePath), { recursive: true });
 await mkdir(uploadDir, { recursive: true });
-
-const db = new DatabaseSync(databasePath);
-db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
-db.exec(await readFile(path.join(backendDir, "schema.sql"), "utf8"));
-const userColumns = new Set(db.prepare("PRAGMA table_info(users)").all().map((column) => column.name));
-if (!userColumns.has("email")) db.exec("ALTER TABLE users ADD COLUMN email TEXT");
-db.exec(`
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
-  ON users(lower(email)) WHERE email IS NOT NULL AND trim(email) <> '';
-  CREATE TABLE IF NOT EXISTS password_reset_tokens (
-    token_hash TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_tokens(user_id);
-`);
-db.exec(`CREATE TABLE IF NOT EXISTS hierarchy_metadata (id INTEGER PRIMARY KEY CHECK(id=1), authoritative INTEGER NOT NULL DEFAULT 0);`);
-db.prepare("INSERT OR IGNORE INTO hierarchy_metadata (id, authoritative) VALUES (1, 0)").run();
+await migrateDatabase();
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const normalizeVin = (value = "") => String(value).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -98,8 +78,8 @@ function safeUser(row) {
     groupId: row.group_id
   } : null;
 }
-function getGroupRow(groupId) {
-  return db.prepare(`
+async function getGroupRow(groupId) {
+  return one(`
     SELECT g.*, d.name AS district_name, l.name AS lga_name, l.code AS lga_code,
       w.name AS ward_name, p.name AS polling_unit_name, p.code AS polling_unit_code,
       u.display_name AS leader_name, u.username AS leader_phone
@@ -109,8 +89,8 @@ function getGroupRow(groupId) {
     LEFT JOIN wards w ON w.id = g.ward_id
     LEFT JOIN polling_units p ON p.id = g.polling_unit_id
     LEFT JOIN users u ON u.id = g.leader_id
-    WHERE g.id = ?
-  `).get(groupId);
+    WHERE g.id = $1
+  `, [groupId]);
 }
 function publicGroup(row) {
   return {
@@ -130,9 +110,9 @@ function publicGroup(row) {
     createdAt: row.created_at
   };
 }
-function lookupLocation({ district, lga, ward, pollingUnit }) {
+async function lookupLocation({ district, lga, ward, pollingUnit }) {
   if (!district || !lga || !ward) return fail(400, "Select a valid Senatorial District, LGA, and ward.");
-  const location = db.prepare(`
+  const location = await one(`
     SELECT d.id AS district_id, d.name AS district_name,
       l.id AS lga_id, l.name AS lga_name, l.code AS lga_code,
       w.id AS ward_id, w.name AS ward_name,
@@ -140,9 +120,9 @@ function lookupLocation({ district, lga, ward, pollingUnit }) {
     FROM districts d
     JOIN lgas l ON l.district_id = d.id
     JOIN wards w ON w.lga_id = l.id
-    LEFT JOIN polling_units p ON p.ward_id = w.id AND (? != '' AND (p.code = ? OR p.name = ?))
-    WHERE d.name = ? AND l.name = ? AND w.name = ?
-  `).get(pollingUnit || "", pollingUnit || "", pollingUnit || "", district, lga, ward);
+    LEFT JOIN polling_units p ON p.ward_id = w.id AND ($1 <> '' AND (p.code = $1 OR p.name = $1))
+    WHERE d.name = $2 AND l.name = $3 AND w.name = $4
+  `, [pollingUnit || "", district, lga, ward]);
   if (!location || (pollingUnit && !location.polling_unit_id)) {
     return fail(400, "The selected location is not present in the configured hierarchy.");
   }
@@ -159,47 +139,52 @@ function locationGroupFields(row) {
 
 async function seedHierarchyFile() {
   const contents = JSON.parse(await readFile(path.join(backendDir, "seed", "hierarchy.json"), "utf8"));
-  const existing = db.prepare("SELECT COUNT(*) AS count FROM districts").get().count;
-  if (existing > 0) return;
-  const insertDistrict = db.prepare("INSERT INTO districts (name) VALUES (?)");
-  const insertLga = db.prepare("INSERT INTO lgas (district_id, code, name) VALUES (?, ?, ?)");
-  const insertWard = db.prepare("INSERT INTO wards (lga_id, code, name) VALUES (?, ?, ?)");
-  const insertPollingUnit = db.prepare("INSERT INTO polling_units (ward_id, code, name) VALUES (?, ?, ?)");
-  db.exec("BEGIN IMMEDIATE");
-  try {
+  const existing = await one("SELECT COUNT(*) AS count FROM districts");
+  if (existing && Number(existing.count) > 0) return;
+  await transaction(async () => {
     for (const district of contents.districts || []) {
-      const districtResult = insertDistrict.run(district.name);
+      const districtResult = await one(
+        "INSERT INTO districts (name) VALUES ($1) RETURNING id",
+        [district.name]
+      );
       for (const lga of district.lgas || []) {
-        const lgaResult = insertLga.run(Number(districtResult.lastInsertRowid), lga.code, lga.name);
+        const lgaResult = await one(
+          "INSERT INTO lgas (district_id, code, name) VALUES ($1, $2, $3) RETURNING id",
+          [districtResult.id, lga.code, lga.name]
+        );
         for (const ward of lga.wards || []) {
-          const wardResult = insertWard.run(Number(lgaResult.lastInsertRowid), ward.code, ward.name);
+          const wardResult = await one(
+            "INSERT INTO wards (lga_id, code, name) VALUES ($1, $2, $3) RETURNING id",
+            [lgaResult.id, ward.code, ward.name]
+          );
           for (const unit of ward.pollingUnits || []) {
-            insertPollingUnit.run(Number(wardResult.lastInsertRowid), unit.code, unit.name);
+            await execute(
+              "INSERT INTO polling_units (ward_id, code, name) VALUES ($1, $2, $3)",
+              [wardResult.id, unit.code, unit.name]
+            );
           }
         }
       }
     }
-    db.prepare("UPDATE hierarchy_metadata SET authoritative = ? WHERE id = 1").run(contents.authoritative ? 1 : 0);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+    await execute("UPDATE hierarchy_metadata SET authoritative = $1 WHERE id = 1", [contents.authoritative ? 1 : 0]);
+  });
 }
 
-function bootstrapAdmin() {
+async function bootstrapAdmin() {
   const username = String(process.env.ADMIN_USERNAME || "").trim();
   const password = String(process.env.ADMIN_PASSWORD || "");
   const email = normalizeEmail(process.env.ADMIN_EMAIL || "");
   if (!username || password.length < 16 || password === "replace-with-a-random-password-of-at-least-16-characters") {
     throw new Error("Set ADMIN_USERNAME and a unique ADMIN_PASSWORD of at least 16 characters in backend/.env before starting.");
   }
-  const current = db.prepare("SELECT id, email FROM users WHERE username = ?").get(username);
+  const current = await one("SELECT id, email FROM users WHERE username = $1", [username]);
   if (!current) {
-    db.prepare("INSERT INTO users (id, username, display_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?, 'admin')")
-      .run(randomUUID(), username, "Super Admin", email || null, passwordHash(password));
+    await execute(
+      "INSERT INTO users (id, username, display_name, email, password_hash, role) VALUES ($1, $2, $3, $4, $5, 'admin')",
+      [randomUUID(), username, "Super Admin", email || null, passwordHash(password)]
+    );
   } else if (email && !current.email) {
-    db.prepare("UPDATE users SET email = ? WHERE id = ?").run(email, current.id);
+    await execute("UPDATE users SET email = $1 WHERE id = $2", [email, current.id]);
   }
 }
 
@@ -223,7 +208,7 @@ async function sendPasswordResetEmail(email, resetUrl) {
 }
 
 await seedHierarchyFile();
-bootstrapAdmin();
+await bootstrapAdmin();
 
 app.disable("x-powered-by");
 app.set("trust proxy", process.env.TRUST_PROXY === "1" ? 1 : false);
@@ -312,16 +297,16 @@ function csrfRequired(req, res, next) {
   }
   next();
 }
-function loadSession(req, res, next) {
+async function loadSession(req, res, next) {
   const rawToken = req.cookies[sessionCookie];
   if (!rawToken) return next();
-  const session = db.prepare(`
+  const session = await one(`
     SELECT s.csrf_token, s.expires_at, u.*
     FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token_hash = ?
-  `).get(sha256(rawToken));
+    WHERE s.token_hash = $1
+  `, [sha256(rawToken)]);
   if (!session || session.expires_at <= Date.now() || !session.active) {
-    if (session) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(rawToken));
+    if (session) await execute("DELETE FROM sessions WHERE token_hash = $1", [sha256(rawToken)]);
     res.clearCookie(sessionCookie, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
     return next();
   }
@@ -352,20 +337,23 @@ const leaderOnly = [requireAuth, requireRole("leader")];
 const leaderMutation = [requireAuth, requireRole("leader"), requireSessionCsrf];
 const publicMutation = [requireSessionCsrf];
 
-app.get("/api/health", (req, res) => res.json({ ok: true, service: "support-group-app", time: new Date().toISOString() }));
+app.get("/api/health", async (req, res) => {
+  await query("SELECT 1");
+  return res.json({ ok: true, service: "support-group-app", time: new Date().toISOString() });
+});
 app.get("/api/auth/csrf", (req, res) => res.json({ csrfToken: issueCsrf(res, req.cookies[csrfCookie]) }));
 app.get("/api/auth/me", (req, res) => res.json({ user: req.auth?.user || null }));
 
-app.post("/api/auth/login", authLimit, csrfRequired, (req, res) => {
+app.post("/api/auth/login", authLimit, csrfRequired, async (req, res) => {
   const username = String(req.body?.username || "").trim();
   const password = String(req.body?.password || "");
   if (!username || !password) return res.status(400).json({ error: "Enter your account name and password." });
-  const user = db.prepare("SELECT * FROM users WHERE username = ? AND active = 1").get(username);
+  const user = await one("SELECT * FROM users WHERE username = $1 AND active = 1", [username]);
   if (!user || !verifyPassword(password, user.password_hash)) {
     return res.status(401).json({ error: "Account name or password is incorrect." });
   }
   if (user.role === "leader") {
-    const group = db.prepare("SELECT status FROM groups WHERE id = ?").get(user.group_id);
+    const group = await one("SELECT status FROM groups WHERE id = $1", [user.group_id]);
     if (!group || group.status !== "Active") return res.status(403).json({ error: "Leader access is unavailable until the group is approved." });
   }
 
@@ -376,8 +364,10 @@ app.post("/api/auth/login", authLimit, csrfRequired, (req, res) => {
     ? rememberSessionDays * 24 * 60 * 60 * 1000
     : sessionHours * 60 * 60 * 1000;
   const expiresAt = Date.now() + durationMs;
-  db.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) VALUES (?, ?, ?, ?)")
-    .run(sha256(token), user.id, csrfToken, expiresAt);
+  await execute(
+    "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) VALUES ($1, $2, $3, $4)",
+    [sha256(token), user.id, csrfToken, expiresAt]
+  );
   const cookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -396,26 +386,28 @@ app.post("/api/auth/password/forgot", passwordResetLimit, ...publicMutation, asy
   const email = normalizeEmail(req.body?.email || "");
   if (!email) return res.status(400).json({ error: "Enter the recovery email address for your account." });
 
-  const user = db.prepare("SELECT id, email FROM users WHERE lower(email) = ? AND active = 1").get(email);
-  db.prepare("DELETE FROM password_reset_tokens WHERE expires_at <= ?").run(Date.now());
+  const user = await one("SELECT id, email FROM users WHERE lower(email) = $1 AND active = 1", [email]);
+  await execute("DELETE FROM password_reset_tokens WHERE expires_at <= $1", [Date.now()]);
   if (user) {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = sha256(token);
-    db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").run(user.id);
-    db.prepare("INSERT INTO password_reset_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-      .run(tokenHash, user.id, Date.now() + 30 * 60 * 1000);
+    await execute("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
+    await execute(
+      "INSERT INTO password_reset_tokens (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
+      [tokenHash, user.id, Date.now() + 30 * 60 * 1000]
+    );
     const resetUrl = `${publicBaseUrl}/reset-password.html?token=${encodeURIComponent(token)}`;
     try {
       await sendPasswordResetEmail(user.email, resetUrl);
     } catch (error) {
-      db.prepare("DELETE FROM password_reset_tokens WHERE token_hash = ?").run(tokenHash);
+      await execute("DELETE FROM password_reset_tokens WHERE token_hash = $1", [tokenHash]);
       console.error("Password reset email delivery failed.", { userId: user.id, error: error.message });
     }
   }
   return res.json({ message: "If an active account uses that email, a password reset link will be sent." });
 });
 
-app.post("/api/auth/password/reset", passwordResetLimit, ...publicMutation, (req, res) => {
+app.post("/api/auth/password/reset", passwordResetLimit, ...publicMutation, async (req, res) => {
   const token = String(req.body?.token || "").trim();
   const password = String(req.body?.password || "");
   if (password.length < 12 || password.length > 128) {
@@ -425,51 +417,57 @@ app.post("/api/auth/password/reset", passwordResetLimit, ...publicMutation, (req
     return res.status(400).json({ error: "This password-reset link is invalid or expired. Request a new one." });
   }
   const tokenHash = sha256(token);
-  const reset = db.prepare(`
+  const reset = await one(`
     SELECT t.user_id, t.expires_at
     FROM password_reset_tokens t JOIN users u ON u.id = t.user_id
-    WHERE t.token_hash = ? AND u.active = 1
-  `).get(tokenHash);
+    WHERE t.token_hash = $1 AND u.active = 1
+  `, [tokenHash]);
   if (!reset || reset.expires_at <= Date.now()) {
-    if (reset) db.prepare("DELETE FROM password_reset_tokens WHERE token_hash = ?").run(tokenHash);
+    if (reset) await execute("DELETE FROM password_reset_tokens WHERE token_hash = $1", [tokenHash]);
     return res.status(400).json({ error: "This password-reset link is invalid or expired. Request a new one." });
   }
-  transaction(() => {
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND active = 1")
-      .run(passwordHash(password), reset.user_id);
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(reset.user_id);
-    db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").run(reset.user_id);
+  await transaction(async () => {
+    await execute("UPDATE users SET password_hash = $1 WHERE id = $2 AND active = 1", [passwordHash(password), reset.user_id]);
+    await execute("DELETE FROM sessions WHERE user_id = $1", [reset.user_id]);
+    await execute("DELETE FROM password_reset_tokens WHERE user_id = $1", [reset.user_id]);
   });
   res.clearCookie(sessionCookie, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   return res.json({ ok: true });
 });
 
-app.post("/api/auth/logout", requireSessionCsrf, (req, res) => {
+app.post("/api/auth/logout", requireSessionCsrf, async (req, res) => {
   const token = req.cookies[sessionCookie];
-  if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
+  if (token) await execute("DELETE FROM sessions WHERE token_hash = $1", [sha256(token)]);
   res.clearCookie(sessionCookie, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   issueCsrf(res);
   return res.json({ ok: true });
 });
 
-app.get("/api/hierarchy", (req, res) => {
-  const districts = db.prepare("SELECT id, name FROM districts ORDER BY name").all().map((district) => ({
-    name: district.name,
-    lgas: db.prepare("SELECT id, code, name FROM lgas WHERE district_id = ? ORDER BY name").all(district.id).map((lga) => ({
-      code: lga.code,
-      name: lga.name,
-      wards: db.prepare("SELECT id, code, name FROM wards WHERE lga_id = ? ORDER BY name").all(lga.id).map((ward) => ({
-        code: ward.code,
-        name: ward.name,
-        pollingUnits: db.prepare("SELECT code, name FROM polling_units WHERE ward_id = ? ORDER BY name").all(ward.id)
-      }))
-    }))
-  }));
-  const metadata = db.prepare("SELECT authoritative FROM hierarchy_metadata WHERE id = 1").get();
-  return res.json({ hierarchy: { authoritative: Boolean(metadata?.authoritative), districts } });
+app.get("/api/hierarchy", async (req, res) => {
+  const districts = await many("SELECT id, name FROM districts ORDER BY name");
+  const hierarchy = [];
+  for (const district of districts) {
+    const lgas = await many("SELECT id, code, name FROM lgas WHERE district_id = $1 ORDER BY name", [district.id]);
+    const districtData = { name: district.name, lgas: [] };
+    for (const lga of lgas) {
+      const wards = await many("SELECT id, code, name FROM wards WHERE lga_id = $1 ORDER BY name", [lga.id]);
+      const lgaData = { code: lga.code, name: lga.name, wards: [] };
+      for (const ward of wards) {
+        const pollingUnits = await many(
+          "SELECT code, name FROM polling_units WHERE ward_id = $1 ORDER BY name",
+          [ward.id]
+        );
+        lgaData.wards.push({ code: ward.code, name: ward.name, pollingUnits });
+      }
+      districtData.lgas.push(lgaData);
+    }
+    hierarchy.push(districtData);
+  }
+  const metadata = await one("SELECT authoritative FROM hierarchy_metadata WHERE id = 1");
+  return res.json({ hierarchy: { authoritative: Boolean(metadata?.authoritative), districts: hierarchy } });
 });
 
-app.get("/api/groups", (req, res) => {
+app.get("/api/groups", async (req, res) => {
   const filters = {
     q: String(req.query.q || "").trim(),
     district: String(req.query.senatorialDistrict || "").trim(),
@@ -481,18 +479,22 @@ app.get("/api/groups", (req, res) => {
   };
   const clauses = [];
   const params = [];
-  if (filters.status) { clauses.push("g.status = ?"); params.push(filters.status); }
-  if (filters.district) { clauses.push("d.name = ?"); params.push(filters.district); }
-  if (filters.lga) { clauses.push("l.name = ?"); params.push(filters.lga); }
-  if (filters.ward) { clauses.push("w.name = ?"); params.push(filters.ward); }
-  if (filters.pollingUnit) { clauses.push("(p.code = ? OR p.name = ?)"); params.push(filters.pollingUnit, filters.pollingUnit); }
-  if (filters.category) { clauses.push("g.category = ?"); params.push(filters.category); }
+  if (filters.status) { params.push(filters.status); clauses.push(`g.status = $${params.length}`); }
+  if (filters.district) { params.push(filters.district); clauses.push(`d.name = $${params.length}`); }
+  if (filters.lga) { params.push(filters.lga); clauses.push(`l.name = $${params.length}`); }
+  if (filters.ward) { params.push(filters.ward); clauses.push(`w.name = $${params.length}`); }
+  if (filters.pollingUnit) {
+    params.push(filters.pollingUnit);
+    clauses.push(`(p.code = $${params.length} OR p.name = $${params.length})`);
+  }
+  if (filters.category) { params.push(filters.category); clauses.push(`g.category = $${params.length}`); }
   if (filters.q) {
     const term = `%${filters.q}%`;
-    clauses.push("(g.name LIKE ? OR g.category LIKE ? OR d.name LIKE ? OR l.name LIKE ? OR w.name LIKE ? OR p.name LIKE ? OR p.code LIKE ?)");
-    params.push(term, term, term, term, term, term, term);
+    params.push(...Array(7).fill(term));
+    const first = params.length - 6;
+    clauses.push(`(g.name ILIKE $${first} OR g.category ILIKE $${first + 1} OR d.name ILIKE $${first + 2} OR l.name ILIKE $${first + 3} OR w.name ILIKE $${first + 4} OR p.name ILIKE $${first + 5} OR p.code ILIKE $${first + 6})`);
   }
-  const rows = db.prepare(`
+  const rows = await many(`
     SELECT g.id FROM groups g
     LEFT JOIN districts d ON d.id=g.district_id
     LEFT JOIN lgas l ON l.id=g.lga_id
@@ -500,12 +502,13 @@ app.get("/api/groups", (req, res) => {
     LEFT JOIN polling_units p ON p.id=g.polling_unit_id
     ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""}
     ORDER BY g.name LIMIT 1000
-  `).all(...params);
-  return res.json({ groups: rows.map((row) => publicGroup(getGroupRow(row.id))) });
+  `, params);
+  const groups = await Promise.all(rows.map(async (row) => publicGroup(await getGroupRow(row.id))));
+  return res.json({ groups });
 });
 
-app.get("/api/adverts", (req, res) => {
-  const rows = db.prepare("SELECT * FROM adverts WHERE active=1 ORDER BY created_at DESC LIMIT 100").all();
+app.get("/api/adverts", async (req, res) => {
+  const rows = await many("SELECT * FROM adverts WHERE active=1 ORDER BY created_at DESC LIMIT 100");
   return res.json({ adverts: rows.map((row) => ({
     id: row.id, title: row.title, caption: row.caption, mediaUrl: row.media_url || "",
     mediaType: row.media_type, ctaText: row.cta_text, ctaLink: row.cta_link, active: Boolean(row.active)
@@ -515,33 +518,33 @@ app.get("/api/adverts", (req, res) => {
 function checkHoneypot(req) {
   if (String(req.body?.honeypot || req.body?.website_url || "").trim()) fail(400, "Automated submission blocked.");
 }
-function createMemberId(location) {
+async function createMemberId(location) {
   const lgaCode = location?.lga_code || "KWS";
-  const sequence = db.prepare(`
-    INSERT INTO member_id_counters (lga_code, next_value) VALUES (?, 2)
-    ON CONFLICT(lga_code) DO UPDATE SET next_value = next_value + 1
-    RETURNING next_value - 1 AS allocated
-  `).get(lgaCode).allocated;
-  return `KW-SGM-${lgaCode}-${String(sequence).padStart(6, "0")}`;
+  const sequence = await one(`
+    INSERT INTO member_id_counters AS counter (lga_code, next_value) VALUES ($1, 2)
+    ON CONFLICT(lga_code) DO UPDATE SET next_value = counter.next_value + 1
+    RETURNING counter.next_value - 1 AS allocated
+  `, [lgaCode]);
+  return `KW-SGM-${lgaCode}-${String(sequence.allocated).padStart(6, "0")}`;
 }
-function insertMember({ fullName, phone, vin, group, location, referralCodeUsed, position = "Member", role = "member" }) {
+async function insertMember({ fullName, phone, vin, group, location, referralCodeUsed, position = "Member", role = "member" }) {
   const name = String(fullName || "").trim();
   const cleanPhone = normalizePhone(phone);
   const cleanVin = validateVin(vin);
   if (name.length < 2 || name.length > 120) fail(400, "Enter a valid full name.");
   if (!/^\d{10,15}$/.test(cleanPhone)) fail(400, "Enter a valid phone number.");
   if (!cleanVin) fail(400, "Enter a valid VIN format.");
-  if (db.prepare("SELECT 1 FROM members WHERE vin = ?").get(cleanVin)) fail(409, "This VIN is already linked to a membership and cannot join another group.");
-  if (db.prepare("SELECT 1 FROM members WHERE phone = ?").get(cleanPhone)) fail(409, "This phone number is already registered.");
+  if (await one("SELECT 1 FROM members WHERE vin = $1", [cleanVin])) fail(409, "This VIN is already linked to a membership and cannot join another group.");
+  if (await one("SELECT 1 FROM members WHERE phone = $1", [cleanPhone])) fail(409, "This phone number is already registered.");
   const id = randomUUID();
-  const memberId = createMemberId(location);
-  db.prepare(`
+  const memberId = await createMemberId(location);
+  await execute(`
     INSERT INTO members (id, member_id, full_name, phone, vin, district_id, lga_id, ward_id,
       polling_unit_id, group_id, position, role, referral_code_used, verification_status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Audit')
-  `).run(id, memberId, name, cleanPhone, cleanVin, group.district_id, group.lga_id, group.ward_id,
-    group.polling_unit_id, group.id, position, role, referralCodeUsed || "");
-  return db.prepare(`
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'Pending Audit')
+  `, [id, memberId, name, cleanPhone, cleanVin, group.district_id, group.lga_id, group.ward_id,
+    group.polling_unit_id, group.id, position, role, referralCodeUsed || ""]);
+  return one(`
     SELECT m.id, m.member_id AS memberId, m.full_name AS fullName, m.phone, m.group_id AS groupId,
       m.position, m.verification_status AS verificationStatus, m.created_at AS createdAt,
       d.name AS senatorialDistrict, l.name AS lga, w.name AS ward,
@@ -549,19 +552,8 @@ function insertMember({ fullName, phone, vin, group, location, referralCodeUsed,
     FROM members m JOIN groups g ON g.id=m.group_id
     LEFT JOIN districts d ON d.id=m.district_id LEFT JOIN lgas l ON l.id=m.lga_id
     LEFT JOIN wards w ON w.id=m.ward_id LEFT JOIN polling_units p ON p.id=m.polling_unit_id
-    WHERE m.id = ?
-  `).get(id);
-}
-function transaction(work) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const result = work();
-    db.exec("COMMIT");
-    return result;
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+    WHERE m.id = $1
+  `, [id]);
 }
 
 const uploadMiddleware = multer({
@@ -598,10 +590,10 @@ async function removeLogo(url) {
     }
   }
 }
-function newReferralCode(lgaCode) {
+async function newReferralCode(lgaCode) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const code = `KWSGM-${lgaCode}-${randomBytes(3).toString("hex").toUpperCase()}`;
-    if (!db.prepare("SELECT 1 FROM groups WHERE referral_code = ?").get(code)) return code;
+    if (!await one("SELECT 1 FROM groups WHERE referral_code = $1", [code])) return code;
   }
   return fail(500, "Could not generate a unique referral code.");
 }
@@ -623,11 +615,11 @@ app.post("/api/groups/onboard", registerLimit, ...publicMutation, (req, res, nex
   if (!vin) fail(400, "Enter a valid leader VIN.");
   if (password.length < 12 || password.length > 128) fail(400, "Choose a password between 12 and 128 characters.");
   if (!["Youth", "Women", "Artisans", "Ward Mobilizers", "General"].includes(category)) fail(400, "Select a valid group category.");
-  if (db.prepare("SELECT 1 FROM users WHERE username = ? OR (? <> '' AND lower(email) = ?)").get(phone, email, email) ||
-      db.prepare("SELECT 1 FROM members WHERE phone = ? OR vin = ?").get(phone, vin)) {
+  if (await one("SELECT 1 FROM users WHERE username = $1 OR ($2 <> '' AND lower(email) = $2)", [phone, email]) ||
+      await one("SELECT 1 FROM members WHERE phone = $1 OR vin = $2", [phone, vin])) {
     fail(409, "The leader phone number, recovery email, or VIN is already registered.");
   }
-  const location = lookupLocation({
+  const location = await lookupLocation({
     district: req.body.senatorialDistrict,
     lga: req.body.lga,
     ward: req.body.ward,
@@ -635,26 +627,32 @@ app.post("/api/groups/onboard", registerLimit, ...publicMutation, (req, res, nex
   });
   const logoUrl = await saveLogo(req.file);
   try {
-    const result = transaction(() => {
+    const result = await transaction(async () => {
       const userId = randomUUID();
       const groupId = randomUUID();
-      const referralCode = newReferralCode(location.lga_code);
-      db.prepare("INSERT INTO users (id, username, display_name, email, password_hash, role, group_id) VALUES (?, ?, ?, ?, ?, 'leader', ?)")
-        .run(userId, phone, leaderName, email || null, passwordHash(password), groupId);
-      db.prepare(`
+      const referralCode = await newReferralCode(location.lga_code);
+      await execute(
+        "INSERT INTO users (id, username, display_name, email, password_hash, role, group_id) VALUES ($1, $2, $3, $4, $5, 'leader', $6)",
+        [userId, phone, leaderName, email || null, passwordHash(password), groupId]
+      );
+      await execute(`
         INSERT INTO groups (id, name, category, district_id, lga_id, ward_id, polling_unit_id,
           logo_url, referral_code, leader_id, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval')
-      `).run(groupId, groupName, category, location.district_id, location.lga_id, location.ward_id,
-        location.polling_unit_id || null, logoUrl || null, referralCode, userId);
-      const group = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId);
-      const member = insertMember({
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Pending Approval')
+      `, [groupId, groupName, category, location.district_id, location.lga_id, location.ward_id,
+        location.polling_unit_id || null, logoUrl || null, referralCode, userId]);
+      const group = await one("SELECT * FROM groups WHERE id = $1", [groupId]);
+      const member = await insertMember({
         fullName: leaderName, phone, vin, group, location,
         referralCodeUsed: "LEADER-ONBOARDING",
         position: "Group Leader / Coordinator",
         role: "leader"
       });
-      return { user: { id: userId, username: phone, role: "leader" }, group: publicGroup(getGroupRow(groupId)), member };
+      return {
+        user: { id: userId, username: phone, role: "leader" },
+        group: publicGroup(await getGroupRow(groupId)),
+        member
+      };
     });
     return res.status(201).json({
       ...result,
@@ -666,15 +664,15 @@ app.post("/api/groups/onboard", registerLimit, ...publicMutation, (req, res, nex
   }
 });
 
-app.post("/api/members/register", registerLimit, ...publicMutation, (req, res) => {
+app.post("/api/members/register", registerLimit, ...publicMutation, async (req, res) => {
   checkHoneypot(req);
-  const group = getGroupRow(String(req.body.groupId || ""));
+  const group = await getGroupRow(String(req.body.groupId || ""));
   if (!group || group.status !== "Active") fail(400, "Select an approved group.");
   if (req.body.referralCodeUsed && req.body.referralCodeUsed !== "GROUP-SEARCH" &&
       String(req.body.referralCodeUsed).toUpperCase() !== group.referral_code.toUpperCase()) {
     fail(400, "Referral code and selected group do not match.");
   }
-  const created = transaction(() => insertMember({
+  const created = await transaction(() => insertMember({
     fullName: req.body.fullName,
     phone: req.body.phone,
     vin: req.body.vin,
@@ -685,34 +683,34 @@ app.post("/api/members/register", registerLimit, ...publicMutation, (req, res) =
   return res.status(201).json({ member: created });
 });
 
-app.get("/api/members/lookup", registerLimit, (req, res) => {
+app.get("/api/members/lookup", registerLimit, async (req, res) => {
   const memberId = String(req.query.memberId || "").trim().toUpperCase();
   const phoneLast4 = String(req.query.phoneLast4 || "").replace(/\D/g, "");
   if (!/^KW-SGM-[A-Z0-9-]{6,32}$/.test(memberId)) fail(400, "Enter a valid membership ID.");
   if (!/^\d{4}$/.test(phoneLast4)) fail(400, "Enter the last four digits of the phone number used during registration.");
-  const member = db.prepare(`
+  const member = await one(`
     SELECT m.member_id AS memberId, m.full_name AS fullName,
       m.verification_status AS verificationStatus, d.name AS senatorialDistrict,
       l.name AS lga, w.name AS ward, p.code AS pollingUnit, g.name AS groupName, g.logo_url AS groupLogoUrl
     FROM members m JOIN groups g ON g.id=m.group_id
     LEFT JOIN districts d ON d.id=m.district_id LEFT JOIN lgas l ON l.id=m.lga_id
     LEFT JOIN wards w ON w.id=m.ward_id LEFT JOIN polling_units p ON p.id=m.polling_unit_id
-    WHERE UPPER(m.member_id) = ? AND substr(m.phone, -4) = ?
-  `).get(memberId, phoneLast4);
+    WHERE UPPER(m.member_id) = $1 AND RIGHT(m.phone, 4) = $2
+  `, [memberId, phoneLast4]);
   return member ? res.json({ member }) : res.status(404).json({ error: "No membership record found." });
 });
 
-app.get("/api/leader/dashboard", ...leaderOnly, (req, res) => {
-  const groupRow = getGroupRow(req.auth.user.groupId);
+app.get("/api/leader/dashboard", ...leaderOnly, async (req, res) => {
+  const groupRow = await getGroupRow(req.auth.user.groupId);
   if (!groupRow) fail(404, "Group not found for this account.");
-  const members = db.prepare(`
+  const members = await many(`
     SELECT m.member_id AS memberId, m.full_name AS fullName, m.phone,
       m.verification_status AS verificationStatus, m.created_at AS createdAt,
       l.name AS lga, w.name AS ward, p.code AS pollingUnit
     FROM members m LEFT JOIN lgas l ON l.id=m.lga_id LEFT JOIN wards w ON w.id=m.ward_id
     LEFT JOIN polling_units p ON p.id=m.polling_unit_id
-    WHERE m.group_id = ? ORDER BY m.created_at DESC
-  `).all(groupRow.id);
+    WHERE m.group_id = $1 ORDER BY m.created_at DESC
+  `, [groupRow.id]);
   const referralStats = { totalMembers: members.length };
   return res.json({
     dashboard: {
@@ -724,11 +722,11 @@ app.get("/api/leader/dashboard", ...leaderOnly, (req, res) => {
   });
 });
 
-app.post("/api/leader/members", ...leaderMutation, (req, res) => {
+app.post("/api/leader/members", ...leaderMutation, async (req, res) => {
   checkHoneypot(req);
-  const group = getGroupRow(req.auth.user.groupId);
+  const group = await getGroupRow(req.auth.user.groupId);
   if (!group || group.status !== "Active") fail(403, "Manual member entry is unavailable until the group is approved.");
-  const member = transaction(() => insertMember({
+  const member = await transaction(() => insertMember({
     fullName: req.body.fullName,
     phone: req.body.phone,
     vin: req.body.vin,
@@ -739,27 +737,88 @@ app.post("/api/leader/members", ...leaderMutation, (req, res) => {
   return res.status(201).json({ member });
 });
 
-app.get("/api/admin/overview", ...adminOnly, (req, res) => {
-  const memberRows = db.prepare(`
-    SELECT m.member_id AS memberId, m.full_name AS fullName, m.phone, m.group_id AS groupId,
-      m.verification_status AS verificationStatus, m.created_at AS createdAt,
-      d.name AS senatorialDistrict, l.name AS lga, w.name AS ward, p.code AS pollingUnit, g.name AS groupName
+function adminMemberQueryFilters(input) {
+  const filters = {
+    district: String(input.district || ""),
+    lga: String(input.lga || ""),
+    ward: String(input.ward || ""),
+    pollingUnit: String(input.pollingUnit || ""),
+    groupId: String(input.groupId || ""),
+    q: String(input.q || "").trim()
+  };
+  if (filters.q.length > 120) fail(400, "Search text must be 120 characters or fewer.");
+  const clauses = [];
+  const params = [];
+  for (const [field, column] of [
+    ["district", "d.name"], ["lga", "l.name"], ["ward", "w.name"],
+    ["pollingUnit", "p.code"], ["groupId", "g.id"]
+  ]) {
+    if (filters[field]) {
+      params.push(filters[field]);
+      clauses.push(`${column} = $${params.length}`);
+    }
+  }
+  if (filters.q) {
+    const term = `%${filters.q}%`;
+    const first = params.length + 1;
+    params.push(...Array(8).fill(term));
+    clauses.push(`(m.full_name ILIKE $${first} OR m.member_id ILIKE $${first + 1} OR m.phone ILIKE $${first + 2} OR d.name ILIKE $${first + 3} OR l.name ILIKE $${first + 4} OR w.name ILIKE $${first + 5} OR p.code ILIKE $${first + 6} OR g.name ILIKE $${first + 7})`);
+  }
+  return { clauses, params };
+}
+
+app.get("/api/admin/members", ...adminOnly, async (req, res) => {
+  const page = Number(req.query.page || 1);
+  const pageSize = Number(req.query.pageSize || 100);
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    fail(400, "Page must be a positive integer and pageSize must be between 1 and 100.");
+  }
+  const { clauses, params } = adminMemberQueryFilters(req.query);
+  const from = `
     FROM members m JOIN groups g ON g.id=m.group_id
     LEFT JOIN districts d ON d.id=m.district_id LEFT JOIN lgas l ON l.id=m.lga_id
     LEFT JOIN wards w ON w.id=m.ward_id LEFT JOIN polling_units p ON p.id=m.polling_unit_id
-    ORDER BY m.created_at DESC LIMIT 10000
-  `).all();
-  const groups = db.prepare("SELECT id FROM groups ORDER BY created_at DESC").all().map((row) => publicGroup(getGroupRow(row.id)));
-  const districts = db.prepare(`
+    ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""}
+  `;
+  const count = await one(`SELECT COUNT(*) AS count ${from}`, params);
+  const total = Number(count.count);
+  const totalPages = Math.ceil(total / pageSize);
+  const currentPage = totalPages ? Math.min(page, totalPages) : 1;
+  const offset = (currentPage - 1) * pageSize;
+  if (!Number.isSafeInteger(offset)) fail(400, "Requested page is outside the supported range.");
+  const members = await many(`
+    SELECT m.member_id AS memberId, m.full_name AS fullName, m.phone, m.group_id AS groupId,
+      m.verification_status AS verificationStatus, m.created_at AS createdAt,
+      d.name AS senatorialDistrict, l.name AS lga, w.name AS ward, p.code AS pollingUnit, g.name AS groupName
+    ${from}
+    ORDER BY m.created_at DESC, m.id DESC
+    LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+  `, [...params, pageSize, offset]);
+  return res.json({
+    members,
+    page: currentPage,
+    pageSize,
+    total,
+    totalPages
+  });
+});
+
+app.get("/api/admin/overview", ...adminOnly, async (req, res) => {
+  const groupRows = await many("SELECT id FROM groups ORDER BY created_at DESC");
+  const groups = await Promise.all(groupRows.map(async (row) => publicGroup(await getGroupRow(row.id))));
+  const districts = await many(`
     SELECT d.name, COUNT(m.id) AS count FROM districts d
     LEFT JOIN members m ON m.district_id=d.id GROUP BY d.id ORDER BY d.name
-  `).all();
+  `);
+  const [memberCount, activeGroupCount] = await Promise.all([
+    one("SELECT COUNT(*) AS count FROM members"),
+    one("SELECT COUNT(*) AS count FROM groups WHERE status='Active'")
+  ]);
   return res.json({
     overview: {
-      totalMembers: db.prepare("SELECT COUNT(*) AS count FROM members").get().count,
-      activeGroups: db.prepare("SELECT COUNT(*) AS count FROM groups WHERE status='Active'").get().count,
+      totalMembers: Number(memberCount.count),
+      activeGroups: Number(activeGroupCount.count),
       districts,
-      members: memberRows,
       groups
     }
   });
@@ -770,78 +829,107 @@ function csvCell(value) {
   if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
-app.get("/api/admin/members/export", ...adminOnly, (req, res) => {
-  const filters = {
-    district: String(req.query.district || ""),
-    lga: String(req.query.lga || ""),
-    ward: String(req.query.ward || ""),
-    pollingUnit: String(req.query.pollingUnit || ""),
-    groupId: String(req.query.groupId || "")
-  };
-  const clauses = [];
-  const params = [];
-  for (const [field, column] of [
-    ["district", "d.name"], ["lga", "l.name"], ["ward", "w.name"],
-    ["pollingUnit", "p.code"], ["groupId", "g.id"]
-  ]) {
-    if (filters[field]) { clauses.push(`${column} = ?`); params.push(filters[field]); }
-  }
-  const rows = db.prepare(`
-    SELECT m.member_id, m.full_name, m.phone, d.name AS district, l.name AS lga,
-      w.name AS ward, p.code AS polling_unit, g.name AS group_name, m.position,
-      m.referral_code_used, m.verification_status, m.created_at
+function waitForResponseDrain(response) {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      response.off("drain", onDrain);
+      response.off("close", onClose);
+      response.off("error", onError);
+    };
+    const onDrain = () => { cleanup(); resolve(); };
+    const onClose = () => { cleanup(); reject(new Error("Client disconnected during CSV export.")); };
+    const onError = (error) => { cleanup(); reject(error); };
+    response.once("drain", onDrain);
+    response.once("close", onClose);
+    response.once("error", onError);
+  });
+}
+app.get("/api/admin/members/export", ...adminOnly, async (req, res) => {
+  const { clauses, params } = adminMemberQueryFilters(req.query);
+  const from = `
     FROM members m JOIN groups g ON g.id=m.group_id
     LEFT JOIN districts d ON d.id=m.district_id LEFT JOIN lgas l ON l.id=m.lga_id
     LEFT JOIN wards w ON w.id=m.ward_id LEFT JOIN polling_units p ON p.id=m.polling_unit_id
     ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""}
-    ORDER BY m.created_at DESC LIMIT 100000
-  `).all(...params);
-  const headers = ["Member ID", "Full Name", "Phone", "Senatorial District", "LGA", "Ward", "Polling Unit", "Group", "Position", "Referral", "Verification", "Created At"];
-  const lines = [headers, ...rows.map((row) => [
-    row.member_id, row.full_name, row.phone, row.district, row.lga, row.ward,
-    row.polling_unit, row.group_name, row.position, row.referral_code_used,
-    row.verification_status, row.created_at
-  ])].map((line) => line.map(csvCell).join(",")).join("\r\n");
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", 'attachment; filename="support-group-members.csv"');
-  return res.send(`\uFEFF${lines}`);
+  `;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const countResult = await client.query(`SELECT COUNT(*) AS count ${from}`, params);
+    const total = Number(countResult.rows[0].count);
+    const headers = ["Member ID", "Full Name", "Phone", "Senatorial District", "LGA", "Ward", "Polling Unit", "Group", "Position", "Referral", "Verification", "Created At"];
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="support-group-members.csv"');
+    res.setHeader("Cache-Control", "no-store");
+    if (!res.write(`\uFEFF${headers.map(csvCell).join(",")}\r\n`)) {
+      await waitForResponseDrain(res);
+    }
+    const batchSize = 1000;
+    for (let offset = 0; offset < total; offset += batchSize) {
+      const result = await client.query(`
+        SELECT m.member_id, m.full_name, m.phone, d.name AS district, l.name AS lga,
+          w.name AS ward, p.code AS polling_unit, g.name AS group_name, m.position,
+          m.referral_code_used, m.verification_status, m.created_at
+        ${from}
+        ORDER BY m.created_at DESC, m.id DESC
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+      `, [...params, batchSize, offset]);
+      for (const row of result.rows) {
+        const line = [
+          row.member_id, row.full_name, row.phone, row.district, row.lga, row.ward,
+          row.polling_unit, row.group_name, row.position, row.referral_code_used,
+          row.verification_status, row.created_at
+        ].map(csvCell).join(",") + "\r\n";
+        if (!res.write(line)) await waitForResponseDrain(res);
+      }
+    }
+    await client.query("COMMIT");
+    return res.end();
+  } catch (error) {
+    await client.query("ROLLBACK").catch((rollbackError) => {
+      console.error("CSV export transaction rollback failed.", rollbackError);
+    });
+    throw error;
+  } finally {
+    client.release();
+  }
 });
 
-app.post("/api/admin/groups", ...adminMutation, (req, res) => {
+app.post("/api/admin/groups", ...adminMutation, async (req, res) => {
   const name = String(req.body.name || "").trim();
   const category = String(req.body.category || "").trim();
   if (name.length < 2 || name.length > 120) fail(400, "Enter a valid group name.");
   if (!["Youth", "Women", "Artisans", "Ward Mobilizers", "General"].includes(category)) fail(400, "Select a valid group category.");
-  const location = lookupLocation({
+  const location = await lookupLocation({
     district: req.body.senatorialDistrict,
     lga: req.body.lga,
     ward: req.body.ward,
     pollingUnit: req.body.pollingUnit
   });
-  const referralCode = transaction(() => {
-    const code = newReferralCode(location.lga_code);
+  const referralCode = await transaction(async () => {
+    const code = await newReferralCode(location.lga_code);
     const groupId = randomUUID();
-    db.prepare(`
+    await execute(`
       INSERT INTO groups (id, name, category, district_id, lga_id, ward_id, polling_unit_id, referral_code, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active')
-    `).run(groupId, name, category, location.district_id, location.lga_id, location.ward_id,
-      location.polling_unit_id || null, code);
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Active')
+    `, [groupId, name, category, location.district_id, location.lga_id, location.ward_id,
+      location.polling_unit_id || null, code]);
     return code;
   });
-  const group = db.prepare("SELECT id FROM groups WHERE referral_code = ?").get(referralCode);
-  return res.status(201).json({ group: publicGroup(getGroupRow(group.id)) });
+  const group = await one("SELECT id FROM groups WHERE referral_code = $1", [referralCode]);
+  return res.status(201).json({ group: publicGroup(await getGroupRow(group.id)) });
 });
 
-app.patch("/api/admin/groups/:id/status", ...adminMutation, (req, res) => {
+app.patch("/api/admin/groups/:id/status", ...adminMutation, async (req, res) => {
   const status = String(req.body.status || "");
   if (!["Active", "Suspended"].includes(status)) fail(400, "Group status must be Active or Suspended.");
-  const result = db.prepare("UPDATE groups SET status = ? WHERE id = ?").run(status, req.params.id);
-  if (!result.changes) fail(404, "Group not found.");
-  return res.json({ group: publicGroup(getGroupRow(req.params.id)) });
+  const changed = await execute("UPDATE groups SET status = $1 WHERE id = $2", [status, req.params.id]);
+  if (!changed) fail(404, "Group not found.");
+  return res.json({ group: publicGroup(await getGroupRow(req.params.id)) });
 });
 
-app.get("/api/admin/adverts", ...adminOnly, (req, res) => {
-  const adverts = db.prepare("SELECT * FROM adverts ORDER BY created_at DESC LIMIT 500").all().map((row) => ({
+app.get("/api/admin/adverts", ...adminOnly, async (req, res) => {
+  const adverts = (await many("SELECT * FROM adverts ORDER BY created_at DESC LIMIT 500")).map((row) => ({
     id: row.id, title: row.title, caption: row.caption, mediaUrl: row.media_url || "",
     mediaType: row.media_type, ctaText: row.cta_text, ctaLink: row.cta_link, active: Boolean(row.active)
   }));
@@ -854,7 +942,7 @@ function safeAdvertLink(value, fallback) {
       /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(link) && !link.includes("..")) return link;
   fail(400, "Links must be HTTPS or a safe project-relative path.");
 }
-app.post("/api/adverts", ...adminMutation, (req, res) => {
+app.post("/api/adverts", ...adminMutation, async (req, res) => {
   const title = String(req.body.title || "").trim();
   const caption = String(req.body.caption || "").trim();
   const mediaType = String(req.body.mediaType || "notice");
@@ -863,15 +951,17 @@ app.post("/api/adverts", ...adminMutation, (req, res) => {
   const mediaUrl = req.body.mediaUrl ? safeAdvertLink(req.body.mediaUrl, "") : "";
   const ctaLink = safeAdvertLink(req.body.ctaLink || "register.html", "register.html");
   const id = randomUUID();
-  db.prepare("INSERT INTO adverts (id, title, caption, media_url, media_type, cta_text, cta_link, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(id, title, caption, mediaUrl, mediaType, String(req.body.ctaText || "Learn more").slice(0, 80), ctaLink);
+  await execute(
+    "INSERT INTO adverts (id, title, caption, media_url, media_type, cta_text, cta_link, active) VALUES ($1, $2, $3, $4, $5, $6, $7, 1)",
+    [id, title, caption, mediaUrl, mediaType, String(req.body.ctaText || "Learn more").slice(0, 80), ctaLink]
+  );
   return res.status(201).json({ id });
 });
 
-app.patch("/api/adverts/:id", ...adminMutation, (req, res) => {
+app.patch("/api/adverts/:id", ...adminMutation, async (req, res) => {
   if (typeof req.body.active !== "boolean") fail(400, "An active boolean is required.");
-  const result = db.prepare("UPDATE adverts SET active = ? WHERE id = ?").run(req.body.active ? 1 : 0, req.params.id);
-  if (!result.changes) fail(404, "Announcement not found.");
+  const changed = await execute("UPDATE adverts SET active = $1 WHERE id = $2", [req.body.active ? 1 : 0, req.params.id]);
+  if (!changed) fail(404, "Announcement not found.");
   return res.json({ ok: true });
 });
 
@@ -901,6 +991,17 @@ app.use((error, req, res, next) => {
   if (error instanceof multer.MulterError) {
     const message = error.code === "LIMIT_FILE_SIZE" ? "Group logo exceeds the configured size limit." : "Invalid group-logo upload.";
     return res.status(400).json({ error: message });
+  }
+  if (error.code === "23505") {
+    const conflicts = {
+      members_vin_key: "This VIN is already linked to a membership and cannot join another group.",
+      members_phone_key: "This phone number is already registered.",
+      members_member_id_key: "Membership ID allocation conflicted; please retry.",
+      users_username_key: "This username is already registered.",
+      idx_users_email_unique: "This email address is already associated with an account.",
+      groups_referral_code_key: "Referral code allocation conflicted; please retry."
+    };
+    return res.status(409).json({ error: conflicts[error.constraint] || "A record with the submitted details already exists." });
   }
   const status = Number(error.status) || (error.message === "Origin is not allowed by CORS." ? 403 : 500);
   if (status >= 500) console.error("Request failed:", error);

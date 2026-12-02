@@ -2,17 +2,17 @@
 
 Purpose: support authorized capture and management of support-group membership data across Kwara State using approved sources and privacy controls.
 
-Responsive, static HTML/CSS/ES-module frontend with an Express API and SQLite backend for group onboarding, referrals, member registration, membership lookup, leader tools, and an authenticated admin dashboard.
+Responsive, static HTML/CSS/ES-module frontend with an Express API and managed PostgreSQL database for group onboarding, referrals, member registration, membership lookup, leader tools, and an authenticated admin dashboard.
 
 ## Run locally
 
-1. Install Node.js 22.13+.
-2. In PowerShell, configure and start the backend:
+1. Install Node.js 22.13+ and create a managed PostgreSQL database (Neon is the configured target).
+2. In PowerShell, configure the database URL and start the backend:
 
    ```powershell
    cd backend
    Copy-Item .env.example .env
-   # Edit .env and replace ADMIN_PASSWORD with a unique secret (16+ characters).
+   # Set DATABASE_URL from Neon and replace ADMIN_PASSWORD with a unique secret (16+ characters).
    npm.cmd install
    npm.cmd start
    ```
@@ -37,11 +37,11 @@ Do not use real member or voter information until Office authorization, official
 
 ## Public deployment path
 
-The current backend uses local SQLite and the Node server also serves the static frontend. This is suitable for local development and controlled testing, not a high-traffic serverless production deployment: ephemeral filesystems lose SQLite data, and the in-memory rate limiter is not shared across instances. Do not deploy this version to Vercel Functions or Cloudflare Workers unchanged.
+The backend uses managed PostgreSQL, and the Node server also serves the static frontend. The service stores uploaded logos on its local filesystem and uses an in-memory rate limiter; keep it to one Node service instance until uploads move to durable object storage and rate limiting uses a shared store. Do not deploy this Express server to Vercel Functions or Cloudflare Workers unchanged.
 
-For a first dynamic test deployment, `render.yaml` defines a single-origin Node service with a persistent SQLite/upload disk and health check. In Render, create a Blueprint from this repository and branch, review the paid service/disk plan before applying, and enter a unique `ADMIN_USERNAME` and `ADMIN_PASSWORD` when prompted. Render supplies the HTTPS URL; the server uses `RENDER_EXTERNAL_URL` automatically for the public base URL and same-origin/CORS allowlist. The service serves both the frontend and API, so open the Render URL rather than the Cloudflare Pages URL for dynamic testing. The existing Cloudflare Pages project can remain a static preview.
+For free dynamic testing, `render.yaml` defines a single-origin Node service with a health check and Neon `DATABASE_URL` secret. In Render, create a Blueprint from this repository and branch, provide `DATABASE_URL`, a unique `ADMIN_USERNAME`, and a strong `ADMIN_PASSWORD`, and use the Render HTTPS URL for the frontend and API. The existing Cloudflare Pages project can remain a static preview; it is not needed for the dynamic app, so there is no need to delete it. Render's free service sleeps when idle, takes time to wake, and has ephemeral local files; uploaded group logos are not durable. Neon Free also sleeps when idle and has usage limits. Use synthetic test data only, and check both providers' current usage/pricing limits before launch.
 
-This Blueprint is for a controlled, single-instance test and may incur hosting charges; it is not the final high-traffic architecture. SQLite and local logo uploads need to be migrated to managed PostgreSQL and durable object storage, and the process-local rate limiter needs a shared store before scaling. If hosting the frontend on Cloudflare Pages while using a separate API, add a same-origin Pages Functions proxy for API and uploaded-asset requests or deliberately redesign session/cookie handling. Simply placing a different API URL in the frontend is not sufficient for reliable cross-site authentication.
+This free Blueprint is for testing and is not the final high-traffic architecture. In Render, set both Neon secrets: pooled `DATABASE_URL` for application traffic and direct `DATABASE_URL_UNPOOLED` for migrations. Logo uploads need durable object storage and the process-local rate limiter needs a shared store before scaling. Avoid adding paid services without reviewing their plans and usage limits. If later hosting the frontend on Cloudflare Pages while using a separate API, add a same-origin Pages Functions proxy for API and uploaded-asset requests or deliberately redesign session/cookie handling. Simply placing a different API URL in the frontend is not sufficient for reliable cross-site authentication.
 
 For another Node host, set `NODE_ENV=production`, `HOST=0.0.0.0`, `TRUST_PROXY=1` behind its trusted proxy, `PUBLIC_BASE_URL` to the assigned HTTPS URL, and `FRONTEND_ORIGIN` to the exact allowed browser origins. Store credentials in the host's environment settings, not in Git.
 

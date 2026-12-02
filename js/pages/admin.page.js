@@ -14,9 +14,13 @@ const lgaFilter = document.getElementById("filterLga");
 const wardFilter = document.getElementById("filterWard");
 const pollingUnitFilter = document.getElementById("filterPollingUnit");
 const groupFilter = document.getElementById("filterGroup");
-let overview = { members: [], groups: [] };
+let overview = { groups: [] };
 let hierarchy = { authoritative: false, districts: [] };
 let adverts = [];
+let memberPageData = { members: [], page: 1, pageSize: 100, total: 0, totalPages: 0 };
+let memberPage = 1;
+let memberRequestId = 0;
+let searchTimer;
 
 function districtName(district) {
   return typeof district === "string" ? district : district.name;
@@ -41,25 +45,8 @@ function selectedFilters() {
   };
 }
 
-function visibleMembers() {
-  const query = searchInput.value.trim().toLowerCase();
-  const filters = selectedFilters();
-  return overview.members.filter((member) => {
-    const matchesText = !query || [
-      member.fullName, member.memberId, member.phone, member.senatorialDistrict,
-      member.lga, member.ward, member.pollingUnit, member.groupName
-    ].some((value) => String(value || "").toLowerCase().includes(query));
-    return matchesText &&
-      (!filters.district || member.senatorialDistrict === filters.district) &&
-      (!filters.lga || member.lga === filters.lga) &&
-      (!filters.ward || member.ward === filters.ward) &&
-      (!filters.pollingUnit || member.pollingUnit === filters.pollingUnit) &&
-      (!filters.groupId || member.groupId === filters.groupId);
-  });
-}
-
 function renderMembers() {
-  const rows = visibleMembers();
+  const rows = memberPageData.members;
   membersTable.innerHTML = rows.length ? rows.map((member) => `
     <tr>
       <td>${escapeHtml(member.fullName)}<br><span class="muted-note">${escapeHtml(member.phone || "")}</span></td>
@@ -69,6 +56,13 @@ function renderMembers() {
       <td>${escapeHtml(member.groupName)}</td>
       <td>${escapeHtml(member.verificationStatus || member.status || "Pending Audit")}</td>
     </tr>`).join("") : '<tr><td colspan="6" class="muted-note">No matching member records.</td></tr>';
+  const first = memberPageData.total ? (memberPageData.page - 1) * memberPageData.pageSize + 1 : 0;
+  const last = Math.min(memberPageData.page * memberPageData.pageSize, memberPageData.total);
+  document.getElementById("membersPaginationInfo").textContent =
+    `Showing ${first}–${last} of ${memberPageData.total} matching member records`;
+  document.getElementById("membersPreviousPage").disabled = memberPageData.page <= 1;
+  document.getElementById("membersNextPage").disabled =
+    memberPageData.page >= memberPageData.totalPages;
 }
 
 function renderBreakdown() {
@@ -188,13 +182,30 @@ async function loadAdminData() {
   ]);
   overview = overviewResponse.overview || overviewResponse;
   adverts = advertResponse.adverts || [];
-  document.getElementById("kpiMembers").textContent = String(overview.totalMembers ?? overview.members.length);
+  document.getElementById("kpiMembers").textContent = String(overview.totalMembers ?? 0);
   document.getElementById("kpiGroups").textContent = String(overview.activeGroups ?? overview.groups.filter((group) => String(group.status).toLowerCase() === "active").length);
   document.getElementById("kpiLgas").textContent = String((hierarchy.districts || []).reduce((total, district) => total + (district.lgas || []).length, 0));
   renderMembers();
   renderBreakdown();
   renderGroups();
   renderAdverts();
+  await loadMembersPage(1);
+}
+
+async function loadMembersPage(page = memberPage) {
+  const requestId = ++memberRequestId;
+  memberPage = page;
+  const query = new URLSearchParams(Object.entries(selectedFilters()).filter(([, value]) => value));
+  const search = searchInput.value.trim();
+  if (search) query.set("q", search);
+  query.set("page", String(page));
+  query.set("pageSize", "100");
+  membersTable.innerHTML = '<tr><td colspan="6" class="muted-note">Loading member records…</td></tr>';
+  document.getElementById("membersPaginationInfo").textContent = "Loading member records…";
+  const response = await apiRequest(`/api/admin/members?${query}`);
+  if (requestId !== memberRequestId) return;
+  memberPageData = response;
+  renderMembers();
 }
 
 async function initialize() {
@@ -230,6 +241,8 @@ document.getElementById("exportAllCsvBtn").addEventListener("click", async () =>
   try {
     const filters = selectedFilters();
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+    const search = searchInput.value.trim();
+    if (search) query.set("q", search);
     await downloadCsv(`/api/admin/members/export${query.size ? `?${query}` : ""}`, "support-group-members.csv");
   } catch (error) {
     identity.className = "alert-box alert-error";
@@ -242,12 +255,41 @@ document.getElementById("refreshAdminBtn").addEventListener("click", () => loadA
   identity.textContent = `Could not refresh data: ${error.message}`;
 }));
 
-searchInput.addEventListener("input", renderMembers);
-districtFilter.addEventListener("change", () => { updateAdminLgas(); renderMembers(); });
-lgaFilter.addEventListener("change", () => { updateAdminWards(); renderMembers(); });
-wardFilter.addEventListener("change", () => { updateAdminPollingUnits(); renderMembers(); });
-pollingUnitFilter.addEventListener("change", renderMembers);
-groupFilter.addEventListener("change", renderMembers);
+searchInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadMembersPage(1).catch((error) => {
+    identity.className = "alert-box alert-error";
+    identity.textContent = `Could not search member records: ${error.message}`;
+  }), 250);
+});
+districtFilter.addEventListener("change", () => {
+  updateAdminLgas();
+  loadMembersPage(1).catch((error) => { identity.textContent = `Could not load member records: ${error.message}`; });
+});
+lgaFilter.addEventListener("change", () => {
+  updateAdminWards();
+  loadMembersPage(1).catch((error) => { identity.textContent = `Could not load member records: ${error.message}`; });
+});
+wardFilter.addEventListener("change", () => {
+  updateAdminPollingUnits();
+  loadMembersPage(1).catch((error) => { identity.textContent = `Could not load member records: ${error.message}`; });
+});
+pollingUnitFilter.addEventListener("change", () => loadMembersPage(1).catch((error) => {
+  identity.textContent = `Could not load member records: ${error.message}`;
+}));
+groupFilter.addEventListener("change", () => loadMembersPage(1).catch((error) => {
+  identity.textContent = `Could not load member records: ${error.message}`;
+}));
+document.getElementById("membersPreviousPage").addEventListener("click", () => {
+  loadMembersPage(Math.max(1, memberPage - 1)).catch((error) => {
+    identity.textContent = `Could not load member records: ${error.message}`;
+  });
+});
+document.getElementById("membersNextPage").addEventListener("click", () => {
+  loadMembersPage(memberPage + 1).catch((error) => {
+    identity.textContent = `Could not load member records: ${error.message}`;
+  });
+});
 
 groupAdminList.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-group-status]");
