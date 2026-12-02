@@ -18,7 +18,7 @@ npm.cmd install
 npm.cmd start
 ```
 
-On first start, the versioned PostgreSQL migrations create the schema and import the configured location seed if the hierarchy table is empty. Open `http://127.0.0.1:3000/`. Admin dashboard URL: `http://127.0.0.1:3000/admin.html` (canonical page: `/pages/admin.html`). Sign in using the configured admin credentials. `npm.cmd run dev` enables Node watch mode.
+On first start, the versioned PostgreSQL migrations create the schema and the location seed is upserted into PostgreSQL. The same idempotent seed sync runs on later starts so new LGAs and wards are added even if district rows already exist. Open `http://127.0.0.1:3000/`. Admin dashboard URL: `http://127.0.0.1:3000/admin.html` (canonical page: `/pages/admin.html`). Sign in with the exact configured admin username and password. `npm.cmd run dev` enables Node watch mode.
 
 Group logo uploads are stored in `backend/uploads` by default and can be relocated with `UPLOAD_DIR`. In production, use durable object storage or a persistent volume for uploads. The PostgreSQL database is managed separately by Neon.
 
@@ -42,14 +42,14 @@ The login form's “Remember me” option keeps the server-side session for up t
 
 ## Configure official content
 
-- Replace `seed/hierarchy.json` with the supplied authoritative hierarchy, preserving `{ "authoritative": true, "districts": [...] }`. Each district includes `lgas`; each LGA includes `code`, `name`, and `wards`; each ward includes `code`, `name`, and `pollingUnits`; each polling unit includes `code` and `name`.
-- To import a replacement hierarchy, stop the server, delete only the local database file, then restart. This recreates empty application tables and imports the current hierarchy. Do not remove a live database without a verified backup and approved migration.
+- `seed/hierarchy.json` contains the 16 Kwara LGAs and 193 wards listed in INEC's [polling-unit list for the 28 November 2026 mock accreditation](https://www.inecnigeria.org/documents/uploads/2026/11/a1c04638-01d0-474d-be90-7ce1c0d3c1a9-26-kwara.pdf). The document identifies the ward names but includes only selected polling units, so polling-unit arrays are empty rather than presenting a partial list as complete. The LGA-to-senatorial-district mapping should be confirmed by the Office before real registrations.
+- The seed sync uses conflict-safe upserts and does not delete location rows or alter existing member/group foreign keys. Edit the JSON and deploy to add or correct locations. Removing, renaming, or merging locations with existing records requires a reviewed database migration and backup; never delete the live database to refresh the seed.
 - The APC and Kwara State images supplied for this project are in the website `assets/` directory and configured in `js/site-config.js`. Confirm the artwork is officially approved before public launch.
-- The supplied hierarchy is still non-authoritative; no polling units or made-up member records are seeded.
+- No member or polling-unit records are fabricated or seeded.
 
 ## Admin account and session security
 
-At startup the configured admin account is created if absent. Rotate `ADMIN_PASSWORD` using the organization's credential-management procedure; never use the example value. Leader accounts are created on group onboarding and can sign in only after their group is approved. Passwords are stored with scrypt; sessions use an opaque, HTTP-only `SameSite=Lax` cookie with a server-side hash and expiry. Non-GET API requests require the CSRF double-submit token. Set `NODE_ENV=production` behind HTTPS so cookies use `Secure`.
+At startup the configured admin account is created if absent. The initial `ADMIN_PASSWORD` is stored as a one-way hash; changing the Render environment value later does not reset an already-created account. Use the account's approved recovery procedure to change a password, and never reuse a database password as the admin password. Leader accounts are created on group onboarding and can sign in with their registered phone number only after their group is approved. Passwords are stored with scrypt; sessions use an opaque, HTTP-only `SameSite=Lax` cookie with a server-side hash and expiry. Non-GET API requests require the CSRF double-submit token. Set `NODE_ENV=production` behind HTTPS so cookies use `Secure`.
 
 The app's admin and leader HTML pages are static shells. All sensitive data and every mutation are enforced at API routes; hiding a page or changing browser storage is not an authorization control. Use HTTPS, a restrictive firewall, managed secrets, backups, audit/monitoring, least-privilege database/file permissions, and a reviewed privacy/retention policy before production use.
 

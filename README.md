@@ -29,7 +29,7 @@ For VS Code Live Server on port 5500, `js/site-config.js` automatically points t
 
 - The APC and Kwara State logo images supplied for this project are stored in `assets/` and configured in `js/site-config.js`. Confirm that these are the approved official artwork before public launch.
 - Supplied Governor and Special Adviser portraits appear in the landing-page leadership section. Confirm image attribution and approval for public display before launch.
-- The backend hierarchy is intentionally non-authoritative and has district names only. Populate `backend/seed/hierarchy.json` with the supplied district/LGA/ward/polling-unit source before using location-dependent registration.
+- The backend now includes all 16 Kwara LGAs and 193 wards from INEC's [2026 Kwara polling-unit list](https://www.inecnigeria.org/documents/uploads/2026/11/a1c04638-01d0-474d-be90-7ce1c0d3c1a9-26-kwara.pdf). Polling units are intentionally not populated because that document lists only selected units, not the complete directory. Confirm the district mapping and location data with the Office before collecting real registrations.
 - No production groups, members, or accounts are seeded. Create the first Super Admin with environment credentials; new Group Leader accounts become usable after their group is approved.
 - Read [backend/README.md](./backend/README.md) for API details, local setup, hierarchy format, security controls, and production deployment checklist.
 

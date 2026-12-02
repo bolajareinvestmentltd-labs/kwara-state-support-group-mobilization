@@ -1,8 +1,1088 @@
 {
-  "authoritative": false,
+  "authoritative": true,
+  "source": {
+    "name": "INEC list of polling units for the nationwide mock accreditation scheduled for 28 November 2026",
+    "url": "https://www.inecnigeria.org/documents/uploads/2026/11/a1c04638-01d0-474d-be90-7ce1c0d3c1a9-26-kwara.pdf",
+    "published": "2026-11-23",
+    "retrieved": "2026-12-02",
+    "note": "Provides official LGA and ward names plus selected polling units. Only the complete LGA/ward hierarchy is seeded; the PDF does not provide a complete polling-unit directory. The LGA-to-senatorial-district grouping is included for the app and must be confirmed by the Office."
+  },
   "districts": [
-    { "name": "Kwara Central", "lgas": [] },
-    { "name": "Kwara North", "lgas": [] },
-    { "name": "Kwara South", "lgas": [] }
+    {
+      "name": "Kwara Central",
+      "lgas": [
+        {
+          "code": "01",
+          "name": "Asa",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Yowere/Sosoki",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Adigbongbo/Awe/Orimaro",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Elebue/Agbona/Fata",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Onire/Odegiwa/Alapa",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Yowere II/Okeweru",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Gambari/Aiyekale",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Efue/Berikodo",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Owode/Gbogun",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Ballah/Otte",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Ogbondoroko/Reke",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Ago-Oja/Oshin/Sapati/Laduba",
+              "pollingUnits": []
+            },
+            {
+              "code": "12",
+              "name": "Afon",
+              "pollingUnits": []
+            },
+            {
+              "code": "13",
+              "name": "Ila-Oja",
+              "pollingUnits": []
+            },
+            {
+              "code": "14",
+              "name": "Ogele",
+              "pollingUnits": []
+            },
+            {
+              "code": "15",
+              "name": "Budo-Egba",
+              "pollingUnits": []
+            },
+            {
+              "code": "16",
+              "name": "Okesho",
+              "pollingUnits": []
+            },
+            {
+              "code": "17",
+              "name": "Odo-Ode/Aboto",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "06",
+          "name": "Ilorin East",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Agbeyangi/Gbadamu/Osin",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Gambari I",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Balogun Gambari II",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Ibagun",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Apado",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Iponrin",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Magaji Are I",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Magaji Are II",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Marafa/Pepele",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Maya/Ile-Apa",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Oke Oyi/Oke Ose/Alalubosa",
+              "pollingUnits": []
+            },
+            {
+              "code": "12",
+              "name": "Zango",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "07",
+          "name": "Ilorin South",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Akanbi-I",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Akanbi-II",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Akanbi-III",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Akanbi-IV",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Akanbi-V",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Balogun-Fulani I",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Balogun-Fulani II",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Balogun-Fulani III",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Okaka I",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Okaka II",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Oke-Ogun",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "08",
+          "name": "Ilorin West",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Adewole",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Ajikobi",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Baboko",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Badari",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Balogun Alanamu Central",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Magaji Ngeri",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Oloje",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Ogidi",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Ojuekun/Zarumi",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Oko-Erin",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Ubandawaki",
+              "pollingUnits": []
+            },
+            {
+              "code": "12",
+              "name": "Warrah/Egbe Jila/Oshin",
+              "pollingUnits": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kwara North",
+      "lgas": [
+        {
+          "code": "02",
+          "name": "Baruten",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Boriya/Shiya",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Gure/Gwasoro",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Gwedebereru/Babane",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Gwanara",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Ilesha",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Kenu/Taberu",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Kpaura/Yakiru",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Kiyoru/Bwen",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Okuta",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Shinawu/Tunbuyan",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Yashikira",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "03",
+          "name": "Edu",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Lafiagi I",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Lafiagi II",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Lafiagi III",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Lafiagi IV",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Tsaragi I",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Tsaragi II",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Tsaragi III",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Tsonga I",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Tsonga II",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Tsonga III",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "11",
+          "name": "Kaiama",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Adena",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Bani",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Gwanabe I",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Gwanabe II",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Gwari A (gwaria)",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Kaiama I",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Kaiama II",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Kaiama III",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Kemanji",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Wajibe",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "12",
+          "name": "Moro",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Jebba",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Bode-Saadu",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Okemi",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Lanwa",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Ejidongari",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Okutala",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Babadudu",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Oloru",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Pakunmo",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Womi/Ayaki",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Abati/Alara",
+              "pollingUnits": []
+            },
+            {
+              "code": "12",
+              "name": "Shao",
+              "pollingUnits": []
+            },
+            {
+              "code": "13",
+              "name": "Logun/Jehunkunnu",
+              "pollingUnits": []
+            },
+            {
+              "code": "14",
+              "name": "Malete/Gbugudu",
+              "pollingUnits": []
+            },
+            {
+              "code": "15",
+              "name": "Ajanaku",
+              "pollingUnits": []
+            },
+            {
+              "code": "16",
+              "name": "Megida",
+              "pollingUnits": []
+            },
+            {
+              "code": "17",
+              "name": "Arobadi",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "16",
+          "name": "Patigi",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Patigi I",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Patigi II",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Patigi III",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Patigi IV",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Kpada I",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Kpada II",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Kpada III",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Lade I",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Lade II",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Lade III",
+              "pollingUnits": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kwara South",
+      "lgas": [
+        {
+          "code": "04",
+          "name": "Ekiti",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Eruku",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Isapa",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Koro",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Obbo-Aiyeggunle I",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Obbo-Aiyeggunle II",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Obbo-Ile",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Osi I",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Osi II",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Opin",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Oke-Opin/Etan",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "05",
+          "name": "Ifelodun",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Oke-Ode I",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Oke-Ode II",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Oke-Ode III",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Ora",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Ile-Ire",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Agunjin",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Oro-Ago",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Omupo",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Share I",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Share II",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Share III",
+              "pollingUnits": []
+            },
+            {
+              "code": "12",
+              "name": "Share IV",
+              "pollingUnits": []
+            },
+            {
+              "code": "13",
+              "name": "Share V",
+              "pollingUnits": []
+            },
+            {
+              "code": "14",
+              "name": "Igbaja I",
+              "pollingUnits": []
+            },
+            {
+              "code": "15",
+              "name": "Igbaja II",
+              "pollingUnits": []
+            },
+            {
+              "code": "16",
+              "name": "Igbaja III",
+              "pollingUnits": []
+            },
+            {
+              "code": "17",
+              "name": "Idofian I",
+              "pollingUnits": []
+            },
+            {
+              "code": "18",
+              "name": "Idofian II",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "09",
+          "name": "Irepodun",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Ajase Ipo I",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Ajase Ipo II",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Arandun",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Esie/Ijan",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Ipetu/Rore/Aran-Orin",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Omu-Aran I (aran)",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Omu-Aran II (ihaye)",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Omu-Aran III (ifaja)",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Oro I",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Oro II",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Oko",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "10",
+          "name": "Isin",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Alla",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Edidi",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Isanlu I",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Isanlu II",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Ijara",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Iwo",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Owu Isin",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Oke Onigbin",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Sabaja/Pamo",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Oke Aba",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Olla",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "13",
+          "name": "Offa",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Balogun",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Shawo South West",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Shawo Central",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Shawo South East",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Essa-A",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Essa-B",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Essa-C",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Ojomu North/North West",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Ojomu Central I",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Ojomu Central II",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Ojomu South East",
+              "pollingUnits": []
+            },
+            {
+              "code": "12",
+              "name": "Igboidun",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "14",
+          "name": "Oke-Ero",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Aiyedun",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Ekan",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Imoji/Ilale/Erinmope",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Iloffa",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Imode/Egosi",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Idofin Igbana I",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Idofin Igbana II",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Idofin /Odo-Ashe",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Odo-Owa I",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Odo-Owa II",
+              "pollingUnits": []
+            }
+          ]
+        },
+        {
+          "code": "15",
+          "name": "Oyun",
+          "wards": [
+            {
+              "code": "01",
+              "name": "Erin-Ile South",
+              "pollingUnits": []
+            },
+            {
+              "code": "02",
+              "name": "Ilemona",
+              "pollingUnits": []
+            },
+            {
+              "code": "03",
+              "name": "Igbona",
+              "pollingUnits": []
+            },
+            {
+              "code": "04",
+              "name": "Irra",
+              "pollingUnits": []
+            },
+            {
+              "code": "05",
+              "name": "Inaja/Ahogbada",
+              "pollingUnits": []
+            },
+            {
+              "code": "06",
+              "name": "Ikotun",
+              "pollingUnits": []
+            },
+            {
+              "code": "07",
+              "name": "Ojoku",
+              "pollingUnits": []
+            },
+            {
+              "code": "08",
+              "name": "Ijagbo",
+              "pollingUnits": []
+            },
+            {
+              "code": "09",
+              "name": "Igosun",
+              "pollingUnits": []
+            },
+            {
+              "code": "10",
+              "name": "Ipee",
+              "pollingUnits": []
+            },
+            {
+              "code": "11",
+              "name": "Erin-Ile North",
+              "pollingUnits": []
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

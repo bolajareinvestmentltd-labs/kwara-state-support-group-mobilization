@@ -139,34 +139,53 @@ function locationGroupFields(row) {
 
 async function seedHierarchyFile() {
   const contents = JSON.parse(await readFile(path.join(backendDir, "seed", "hierarchy.json"), "utf8"));
-  const existing = await one("SELECT COUNT(*) AS count FROM districts");
-  if (existing && Number(existing.count) > 0) return;
+  const districts = contents.districts;
+  if (!Array.isArray(districts) || districts.length === 0) {
+    throw new Error("The location hierarchy must contain at least one district.");
+  }
+  if (contents.authoritative && districts.some((district) =>
+    !Array.isArray(district.lgas) || district.lgas.length === 0 ||
+    district.lgas.some((lga) => !Array.isArray(lga.wards) || lga.wards.length === 0)
+  )) {
+    throw new Error("An authoritative location hierarchy must include LGAs and wards for every district.");
+  }
+
   await transaction(async () => {
-    for (const district of contents.districts || []) {
+    for (const district of districts) {
       const districtResult = await one(
-        "INSERT INTO districts (name) VALUES ($1) RETURNING id",
+        `INSERT INTO districts (name) VALUES ($1)
+         ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+         RETURNING id`,
         [district.name]
       );
       for (const lga of district.lgas || []) {
         const lgaResult = await one(
-          "INSERT INTO lgas (district_id, code, name) VALUES ($1, $2, $3) RETURNING id",
+          `INSERT INTO lgas (district_id, code, name) VALUES ($1, $2, $3)
+           ON CONFLICT (district_id, name) DO UPDATE SET code = EXCLUDED.code
+           RETURNING id`,
           [districtResult.id, lga.code, lga.name]
         );
         for (const ward of lga.wards || []) {
           const wardResult = await one(
-            "INSERT INTO wards (lga_id, code, name) VALUES ($1, $2, $3) RETURNING id",
+            `INSERT INTO wards (lga_id, code, name) VALUES ($1, $2, $3)
+             ON CONFLICT (lga_id, name) DO UPDATE SET code = EXCLUDED.code
+             RETURNING id`,
             [lgaResult.id, ward.code, ward.name]
           );
           for (const unit of ward.pollingUnits || []) {
             await execute(
-              "INSERT INTO polling_units (ward_id, code, name) VALUES ($1, $2, $3)",
+              `INSERT INTO polling_units (ward_id, code, name) VALUES ($1, $2, $3)
+               ON CONFLICT (ward_id, code) DO UPDATE SET name = EXCLUDED.name`,
               [wardResult.id, unit.code, unit.name]
             );
           }
         }
       }
     }
-    await execute("UPDATE hierarchy_metadata SET authoritative = $1 WHERE id = 1", [contents.authoritative ? 1 : 0]);
+    await execute(
+      "UPDATE hierarchy_metadata SET authoritative = $1 WHERE id = 1",
+      [contents.authoritative ? 1 : 0]
+    );
   });
 }
 
@@ -175,16 +194,21 @@ async function bootstrapAdmin() {
   const password = String(process.env.ADMIN_PASSWORD || "");
   const email = normalizeEmail(process.env.ADMIN_EMAIL || "");
   if (!username || password.length < 16 || password === "replace-with-a-random-password-of-at-least-16-characters") {
-    throw new Error("Set ADMIN_USERNAME and a unique ADMIN_PASSWORD of at least 16 characters in backend/.env before starting.");
+    throw new Error("Set ADMIN_USERNAME and a unique ADMIN_PASSWORD of at least 16 characters in the hosting environment before starting.");
   }
-  const current = await one("SELECT id, email FROM users WHERE username = $1", [username]);
+  const current = await one("SELECT id, email, role, active FROM users WHERE username = $1", [username]);
   if (!current) {
     await execute(
       "INSERT INTO users (id, username, display_name, email, password_hash, role) VALUES ($1, $2, $3, $4, $5, 'admin')",
       [randomUUID(), username, "Super Admin", email || null, passwordHash(password)]
     );
-  } else if (email && !current.email) {
-    await execute("UPDATE users SET email = $1 WHERE id = $2", [email, current.id]);
+  } else {
+    if (current.role !== "admin" || !current.active) {
+      throw new Error("ADMIN_USERNAME is already assigned to an inactive or non-admin account. Choose a different username.");
+    }
+    if (email && !current.email) {
+      await execute("UPDATE users SET email = $1 WHERE id = $2", [email, current.id]);
+    }
   }
 }
 
@@ -348,7 +372,11 @@ app.post("/api/auth/login", authLimit, csrfRequired, async (req, res) => {
   const username = String(req.body?.username || "").trim();
   const password = String(req.body?.password || "");
   if (!username || !password) return res.status(400).json({ error: "Enter your account name and password." });
-  const user = await one("SELECT * FROM users WHERE username = $1 AND active = 1", [username]);
+  const normalizedPhone = /^\+?[\d\s()-]{10,18}$/.test(username) ? normalizePhone(username) : "";
+  const user = await one(
+    "SELECT * FROM users WHERE active = 1 AND (username = $1 OR ($2 <> '' AND username = $2))",
+    [username, normalizedPhone]
+  );
   if (!user || !verifyPassword(password, user.password_hash)) {
     return res.status(401).json({ error: "Account name or password is incorrect." });
   }
@@ -444,25 +472,49 @@ app.post("/api/auth/logout", requireSessionCsrf, async (req, res) => {
 });
 
 app.get("/api/hierarchy", async (req, res) => {
-  const districts = await many("SELECT id, name FROM districts ORDER BY name");
-  const hierarchy = [];
-  for (const district of districts) {
-    const lgas = await many("SELECT id, code, name FROM lgas WHERE district_id = $1 ORDER BY name", [district.id]);
-    const districtData = { name: district.name, lgas: [] };
-    for (const lga of lgas) {
-      const wards = await many("SELECT id, code, name FROM wards WHERE lga_id = $1 ORDER BY name", [lga.id]);
-      const lgaData = { code: lga.code, name: lga.name, wards: [] };
-      for (const ward of wards) {
-        const pollingUnits = await many(
-          "SELECT code, name FROM polling_units WHERE ward_id = $1 ORDER BY name",
-          [ward.id]
-        );
-        lgaData.wards.push({ code: ward.code, name: ward.name, pollingUnits });
-      }
-      districtData.lgas.push(lgaData);
+  const rows = await many(`
+    SELECT d.name AS district_name, l.code AS lga_code, l.name AS lga_name,
+      w.code AS ward_code, w.name AS ward_name, p.code AS polling_unit_code,
+      p.name AS polling_unit_name
+    FROM districts d
+    LEFT JOIN lgas l ON l.district_id = d.id
+    LEFT JOIN wards w ON w.lga_id = l.id
+    LEFT JOIN polling_units p ON p.ward_id = w.id
+    ORDER BY d.name, l.name, w.code, w.name, p.name
+  `);
+  const districts = new Map();
+  for (const row of rows) {
+    if (!districts.has(row.district_name)) {
+      districts.set(row.district_name, { name: row.district_name, lgas: new Map() });
     }
-    hierarchy.push(districtData);
+    if (!row.lga_name) continue;
+
+    const district = districts.get(row.district_name);
+    if (!district.lgas.has(row.lga_code)) {
+      district.lgas.set(row.lga_code, { code: row.lga_code, name: row.lga_name, wards: new Map() });
+    }
+    if (!row.ward_name) continue;
+
+    const lga = district.lgas.get(row.lga_code);
+    const wardKey = `${row.ward_code}:${row.ward_name}`;
+    if (!lga.wards.has(wardKey)) {
+      lga.wards.set(wardKey, { code: row.ward_code, name: row.ward_name, pollingUnits: [] });
+    }
+    if (row.polling_unit_code) {
+      lga.wards.get(wardKey).pollingUnits.push({
+        code: row.polling_unit_code,
+        name: row.polling_unit_name
+      });
+    }
   }
+  const hierarchy = [...districts.values()].map((district) => ({
+    name: district.name,
+    lgas: [...district.lgas.values()].map((lga) => ({
+      code: lga.code,
+      name: lga.name,
+      wards: [...lga.wards.values()]
+    }))
+  }));
   const metadata = await one("SELECT authoritative FROM hierarchy_metadata WHERE id = 1");
   return res.json({ hierarchy: { authoritative: Boolean(metadata?.authoritative), districts: hierarchy } });
 });
